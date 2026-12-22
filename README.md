@@ -22,14 +22,15 @@
 
 ```bash
 cd tools
-npm install
 npm run pixelate
 ```
 
-캐릭터 시트처럼 단색 배경을 지울 때는 파일 이름과 옵션을 함께 적습니다.
+실제 크기(`이름.png`)와 보기용 4배 확대본(`이름@4x.png`)이 함께 저장됩니다. 이미 변환한 그림을 다시 만들 때는 파일 이름을 적습니다.
 
 ```bash
-npm run pixelate -- 01_nubi_sheet.png --transparent
+npm run pixelate -- 01_nubi_sheet.png
 ```
 
-도트 변환에는 [xprite-pixelate](https://github.com/rhinoc/xprite-pixelate)(MIT)를 씁니다.
+가로 도트 수, 색, 배경 제거, 점 단위 손질은 그림마다 [`tools/recipes/`](tools/recipes)에 적습니다.
+
+도트 변환에는 Claude Code용 오픈소스 도트 스킬 [Codixel](https://github.com/mankidev/codixel)(MIT)의 코어를 씁니다. Node.js 말고는 설치할 것이 없습니다.
