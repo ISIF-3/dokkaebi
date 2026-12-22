@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "draw": "node draw.mjs",
     "pixelate": "node pixelate.mjs"
   }
 }
