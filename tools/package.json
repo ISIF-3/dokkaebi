@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "background": "node background.mjs",
+    "dokkaebi": "node dokkaebi.mjs",
     "draw": "node draw.mjs",
     "pixelate": "node pixelate.mjs"
   },

@@ -45,4 +45,12 @@ npm run pixelate -- 01_nubi_sheet.png
 | 꺼지지 않는 밤 | `04_tents` 포장마차 골목, `05_avenue` 대로 위 육교 |
 | 새벽 | `06_rooftop_dawn` 해 뜨는 옥상, `07_river_dawn` 해 뜨는 한강 |
 
+도깨비들은 [`tools/dokkaebi/`](tools/dokkaebi)에서 코드로 그리고 `npm run dokkaebi`로 `pixel/dk_*`에 저장합니다. 한 명씩 따로 그린 그림은 바탕이 투명합니다.
+
+| 묶음 | 파일 |
+| --- | --- |
+| 소개 그림 | `dk_good` 착한 도깨비들, `dk_bad` 그믐패, `dk_boss` 그믐대감 |
+| 장면 | `dk_scene_river` 한강에서 마주친 그믐패, `dk_scene_dawn` 새벽을 맞는 착한 도깨비들 |
+| 한 명씩 | `dk_ssari`, `dk_gukja`, `dk_cheongi`, `dk_gamtu`, `dk_nungeum`, `dk_kungkung`, `dk_ttukttak`, `dk_daegam` |
+
 도트 변환에는 Claude Code용 오픈소스 도트 스킬 [Codixel](https://github.com/mankidev/codixel)(MIT)의 코어를 씁니다. 도트 변환과 캐릭터 그리기는 Node.js 말고는 설치할 것이 없습니다.

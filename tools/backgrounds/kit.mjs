@@ -56,8 +56,10 @@ export function gradeWith(colors, keep = 0.25, gain = 1) {
 }
 
 export class Canvas {
-  constructor(seed = 1) {
-    this.data = new Float32Array(WIDTH * HEIGHT * 3);
+  constructor(seed = 1, width = WIDTH, height = HEIGHT) {
+    this.width = width;
+    this.height = height;
+    this.data = new Float32Array(width * height * 3);
     this.random = P.rng(seed);
   }
   int(min, max) {
@@ -73,15 +75,15 @@ export class Canvas {
   dot(x, y, color, alpha = 1) {
     x = Math.round(x);
     y = Math.round(y);
-    if (x < 0 || y < 0 || x >= WIDTH || y >= HEIGHT) return;
-    const i = (y * WIDTH + x) * 3;
+    if (x < 0 || y < 0 || x >= this.width || y >= this.height) return;
+    const i = (y * this.width + x) * 3;
     const c = rgb(color);
     for (let k = 0; k < 3; k++) this.data[i + k] += (c[k] - this.data[i + k]) * alpha;
   }
   get(x, y) {
-    x = P.clamp(Math.round(x), 0, WIDTH - 1);
-    y = P.clamp(Math.round(y), 0, HEIGHT - 1);
-    const i = (y * WIDTH + x) * 3;
+    x = P.clamp(Math.round(x), 0, this.width - 1);
+    y = P.clamp(Math.round(y), 0, this.height - 1);
+    const i = (y * this.width + x) * 3;
     return [this.data[i], this.data[i + 1], this.data[i + 2]];
   }
   rect(x, y, w, h, color, alpha = 1) {
@@ -116,7 +118,7 @@ export class Canvas {
   // 색 띠 사이만 살짝 섞는 세로 그라데이션
   sky(y0, y1, colors, steps) {
     for (let y = y0; y < y1; y++)
-      for (let x = 0; x < WIDTH; x++) {
+      for (let x = 0; x < this.width; x++) {
         const v = ((y - y0) / (y1 - y0)) * steps;
         const band = Math.floor(v + (P.bt(x, y) - 0.5) * 0.35);
         this.dot(x, y, P.ramp(colors.map(rgb), P.clamp(band / (steps - 1))));
@@ -125,19 +127,19 @@ export class Canvas {
   // 빛 번짐. 네 단계로 끊고 경계만 섞어 도트 느낌을 지킵니다.
   glow(cx, cy, rx, ry, color, strength = 0.5) {
     const c = rgb(color);
-    for (let y = Math.max(0, Math.floor(cy - ry)); y <= Math.min(HEIGHT - 1, cy + ry); y++)
-      for (let x = Math.max(0, Math.floor(cx - rx)); x <= Math.min(WIDTH - 1, cx + rx); x++) {
+    for (let y = Math.max(0, Math.floor(cy - ry)); y <= Math.min(this.height - 1, cy + ry); y++)
+      for (let x = Math.max(0, Math.floor(cx - rx)); x <= Math.min(this.width - 1, cx + rx); x++) {
         const d = Math.hypot((x - cx) / rx, (y - cy) / ry);
         if (d >= 1) continue;
         const v = Math.floor((1 - d) ** 1.7 * 6 + P.bt(x, y) * 0.9) / 6;
-        const i = (y * WIDTH + x) * 3;
+        const i = (y * this.width + x) * 3;
         for (let k = 0; k < 3; k++) this.data[i + k] += c[k] * v * strength * (1 - this.data[i + k] / 300);
       }
   }
   haze(color, alphaAt) {
-    for (let y = 0; y < HEIGHT; y++) {
+    for (let y = 0; y < this.height; y++) {
       const a = alphaAt(y);
-      if (a > 0) for (let x = 0; x < WIDTH; x++) this.dot(x, y, color, a);
+      if (a > 0) for (let x = 0; x < this.width; x++) this.dot(x, y, color, a);
     }
   }
   // draw가 새로 칠한 도트에만 grade를 적용합니다. 같은 장소를 다른 시간대의 색으로 바꿀 때 씁니다.
@@ -148,7 +150,7 @@ export class Canvas {
     for (let i = 0; i < this.data.length; i += 3) {
       if ([0, 1, 2].every((k) => this.data[i + k] === before[i + k])) continue;
       const n = i / 3;
-      const color = grade([this.data[i], this.data[i + 1], this.data[i + 2]], n % WIDTH, Math.floor(n / WIDTH));
+      const color = grade([this.data[i], this.data[i + 1], this.data[i + 2]], n % this.width, Math.floor(n / this.width));
       for (let k = 0; k < 3; k++) this.data[i + k] = color[k];
     }
   }
@@ -184,8 +186,8 @@ export class Canvas {
     );
   }
   toBuffer() {
-    const buf = new P.Buf(WIDTH, HEIGHT);
-    for (let i = 0; i < WIDTH * HEIGHT; i++)
+    const buf = new P.Buf(this.width, this.height);
+    for (let i = 0; i < this.width * this.height; i++)
       buf.px[i] = P.rgb(...[0, 1, 2].map((k) => P.clamp(Math.round(this.data[i * 3 + k]), 0, 255)));
     return buf;
   }
