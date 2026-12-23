@@ -35,4 +35,6 @@ npm run pixelate -- 01_nubi_sheet.png
 
 원본을 줄이지 않고 한 점씩 직접 그린 도트는 [`tools/sprites/`](tools/sprites)에 글자로 적어 두고 `npm run draw`로 저장합니다. 밤 장면용 색이 있는 그림은 `이름_night.png`도 함께 저장됩니다.
 
-도트 변환에는 Claude Code용 오픈소스 도트 스킬 [Codixel](https://github.com/mankidev/codixel)(MIT)의 코어를 씁니다. Node.js 말고는 설치할 것이 없습니다.
+배경은 [`tools/backgrounds/`](tools/backgrounds)에서 코드로 그립니다. 처음 한 번 `npm install`로 간판 글꼴을 받은 뒤 `npm run background`로 저장합니다. 간판 글꼴은 [갈무리](https://github.com/quiple/galmuri)(OFL-1.1)입니다.
+
+도트 변환에는 Claude Code용 오픈소스 도트 스킬 [Codixel](https://github.com/mankidev/codixel)(MIT)의 코어를 씁니다. 도트 변환과 캐릭터 그리기는 Node.js 말고는 설치할 것이 없습니다.

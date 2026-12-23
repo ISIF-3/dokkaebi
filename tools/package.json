@@ -3,7 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "background": "node background.mjs",
     "draw": "node draw.mjs",
     "pixelate": "node pixelate.mjs"
+  },
+  "dependencies": {
+    "galmuri": "^2.40.3"
   }
 }
