@@ -20,6 +20,7 @@ class Game {
     this.time = 0;
     this.record = { arena: 0, freed: 0, items: null, warmth: 0 };
     this.reset();
+    this.nubi.x = 320;
   }
 
   // 처음, 또는 마지막으로 쉰 곳에서 다시 시작합니다.
@@ -30,13 +31,14 @@ class Game {
     this.nubi = new Nubi(start.x, start.y);
     if (items) this.nubi.items = [...items];
     this.nubi.warmth = warmth;
+    this.nubi.learned = arena > 0;
     this.freed = freed;
     const Kind = { blob: Blob, wisp: Wisp };
     this.foes = LEVEL.foes.filter((f) => f.x > start.x).map((f) => new Kind[f.type](f.x, f.y));
     this.foes.push(...LEVEL.arenas.map((a) => (a.boss === "gamtu" ? new Gamtu(a.x, a.y) : new Kungkung(a.x, a.y))));
     if (arena > 0) this.foes.find((f) => f.id === "gamtu").state = "good";
     this.pickups = LEVEL.pickups.filter((p) => p.x > start.x).map((p) => ({ ...p }));
-    Object.assign(this, { shots: [], bits: [], lights: [], hold: 0, slow: 0, arena: null, talking: null, sewing: null, dawn: 0, brighten: false, fade: 1 });
+    Object.assign(this, { tools: [], sparks: [], shots: [], bits: [], lights: [], hold: 0, slow: 0, arena: null, talking: null, sewing: null, dawn: 0, brighten: false, fade: 1 });
     Object.assign(this, { notice: { text: "", time: 0 }, quiltTime: 0, sweepTime: 0, met: { gukja: arena > 0 } });
     this.camera = this.cameraGoal();
   }
@@ -47,6 +49,11 @@ class Game {
     this.clock = 0;
     this.mode = "play";
     this.talk(TEXT.intro);
+  }
+
+  // 적이 노리는 상대. 분신이 있으면 분신에게 속습니다.
+  get prey() {
+    return this.tools.find((tool) => tool instanceof Decoy) ?? this.nubi;
   }
 
   say(text) {
@@ -71,6 +78,7 @@ class Game {
     const near = this.nearby();
     if (!near) return false;
     if (near.boss) {
+      this.dropTools();
       this.sewing = { boss: near.boss, time: 0 };
       this.mode = "sew";
       this.nubi.face = Math.sign(near.boss.x - this.nubi.x) || 1;
@@ -97,7 +105,6 @@ class Game {
     const { sewing, nubi } = this;
     const before = sewing.time;
     sewing.time += dt;
-    nubi.time += dt;
     if (Math.floor(before * 6) !== Math.floor(sewing.time * 6) && sewing.time < 1.7) Sound.tone(500 + sewing.time * 260, 700 + sewing.time * 260, 0.1, { volume: 0.12 });
     if (sewing.time > 1.7 && !sewing.done) {
       sewing.done = true;
@@ -117,8 +124,20 @@ class Game {
       this.sewing = null;
       this.arena = null;
       this.world.walls = [];
-      this.talk(TEXT[`${boss.id}After`], boss.id === "kungkung" ? () => this.finish() : () => this.say("길이 열렸어요"), true);
+      this.talk(TEXT[`${boss.id}After`], boss.id === "kungkung" ? () => this.finish() : () => this.learn(), true);
     }
+  }
+  dropTools() {
+    for (const foe of this.foes) foe.held = false;
+    this.tools = [];
+    this.nubi.needleAway = false;
+  }
+  // 감투를 정화하면 감투의 재주를 배웁니다.
+  learn() {
+    this.nubi.learned = true;
+    this.say(TEXT.learned);
+    this.notice.time = 4.5;
+    Sound.play("item");
   }
   finish() {
     this.mode = "clear";
@@ -142,7 +161,7 @@ class Game {
     this.quiltTime = 0.9;
     this.hold = 0.12;
     this.shots = this.shots.filter((s) => s.good);
-    for (const foe of [...this.foes]) if (Math.abs(foe.x - this.camera - W / 2) < W / 2 + 30 && !["wait", "good"].includes(foe.state)) foe.damage(8, Math.sign(foe.x - this.nubi.x) || 1, this);
+    for (const foe of [...this.foes]) if (Math.abs(foe.x - this.camera - W / 2) < W / 2 + 30 && !["wait", "good"].includes(foe.state)) foe.damage(8, Math.sign(foe.x - this.nubi.x) || 1, this, { push: 160, lift: 160 });
     View.shake = 6;
     Sound.play("quilt");
   }
@@ -151,9 +170,36 @@ class Game {
     this.shots = this.shots.filter((s) => s.good);
     for (const foe of [...this.foes]) {
       const push = Math.sign(foe.x - this.nubi.x) || 1;
-      if (Math.abs(foe.x - this.nubi.x) < 170 && !["wait", "good"].includes(foe.state) && foe.damage(2, push, this) && !foe.boss) foe.vx = push * 260;
+      if (Math.abs(foe.x - this.nubi.x) < 170 && !["wait", "good"].includes(foe.state) && foe.damage(2, push, this, { push: 380, lift: 90 })) this.nubi.warm(3);
     }
     Sound.noise(0.5, { volume: 0.3, low: 1800 });
+  }
+
+  // 솜 방패와 분신이 터질 때. 둘레의 적을 밀어냅니다.
+  burst(x, y, reach, power) {
+    for (const foe of [...this.foes]) {
+      if (Math.hypot(foe.x - x, foe.y - foe.h / 2 - y + 14) > reach + foe.w / 2 || ["wait", "good"].includes(foe.state)) continue;
+      if (foe.damage(power, Math.sign(foe.x - x) || 1, this, { push: 300, lift: 120 })) this.nubi.warm(5);
+    }
+    this.shots = this.shots.filter((s) => s.good || Math.hypot(s.x - x, s.y - y + 14) > reach);
+    this.sparks.push({ ring: reach, x, y: y - 14, life: 0.32, full: 0.32, color: "#fff0dc" });
+    this.cotton(x, y - 14, 30);
+    View.shake = 4;
+    Sound.play("puff");
+  }
+  // 내려꽂은 자리에서 바닥을 따라 퍼지는 충격
+  shock(x, y, reach, power) {
+    for (const foe of [...this.foes])
+      if (Math.abs(foe.x - x) < reach + foe.w / 2 && Math.abs(foe.y - y) < 30 && !["wait", "good"].includes(foe.state) && foe.damage(power, Math.sign(foe.x - x) || 1, this, { push: 110, lift: 200 })) this.nubi.warm(6);
+    this.sparks.push({ wave: reach, x, y, life: 0.28, full: 0.28 });
+    for (const side of [-1, 1]) for (let i = 1; i < 5; i++) this.dust(x + side * i * 11, y, 2);
+    this.hold = Math.max(this.hold, 0.06);
+    View.shake = 6;
+    Sound.play("smash");
+  }
+  // 맞은 자리에 튀는 네 갈래 불꽃
+  spark(x, y, power) {
+    this.sparks.push({ star: 7 + power * 5, x, y, turn: Math.random() * 0.8, life: 0.16, full: 0.16 });
   }
 
   bit(x, y, vx, vy, life, color, size, fall) {
@@ -199,7 +245,10 @@ class Game {
     if (this.brighten) this.dawn = Math.min(1, this.dawn + dt * 0.4);
     if (input.hit("mute")) Sound.toggle();
     this[`step_${this.mode}`]?.(dt);
-    if (this.mode !== "pause") this.settle(dt);
+    if (this.mode !== "pause") {
+      this.settle(dt);
+      if (this.hold <= 0 || this.mode !== "play") this.nubi.animate(dt, this);
+    }
     input.pressed = {};
   }
   step_title() {
@@ -238,7 +287,6 @@ class Game {
   }
   step_clear(dt) {
     this.clearTime += dt;
-    this.nubi.time += dt;
     if (this.clearTime > 1.5 && input.hit("ok")) this.begin();
   }
   step_play(dt) {
@@ -262,6 +310,8 @@ class Game {
     }
     this.nubi.update(dt, this);
     if (this.mode !== "play") return;
+    for (const tool of this.tools) tool.update(dt, this);
+    this.tools = this.tools.filter((tool) => !tool.gone);
     const foeTime = this.slow > 0 ? dt * 0.4 : dt;
     for (const foe of this.foes) if (foe.boss || Math.abs(foe.x - this.nubi.x) < 520) foe.tick(foeTime, this);
     for (const shot of this.shots) shot.update(shot.good ? dt : foeTime, this);
@@ -294,6 +344,8 @@ class Game {
       if (b.fall) b.vy += b.fall * dt;
     }
     this.bits = this.bits.filter((b) => b.life > 0);
+    for (const s of this.sparks) s.life -= dt;
+    this.sparks = this.sparks.filter((s) => s.life > 0);
     for (const light of this.lights) light.power = Math.min(1, light.power + dt);
   }
 
@@ -317,11 +369,9 @@ class Game {
     }
     for (const foe of this.foes) if (Math.abs(foe.x - camera - W / 2) < W / 2 + 90) foe.draw(camera);
     for (const shot of this.shots) shot.draw(camera, this);
-    if (this.mode !== "down") {
-      if (this.mode === "clear") {
-        View.sprite("nubi_front_day", this.nubi.x - camera, this.nubi.y);
-      } else this.nubi.draw(camera, this.dawn);
-    }
+    for (const tool of this.tools) tool.draw(camera, this);
+    if (this.mode !== "down") this.nubi.draw(camera, this.dawn, { needle: this.mode !== "sew" });
+    this.drawSparks(camera);
     if (this.sewing && !this.sewing.done) this.drawStitches(camera);
     for (const b of this.bits) {
       if (b.soul) View.sprite(`soul${Math.floor(this.time * 9) % 4}`, b.x - camera, b.y, { alpha: Math.min(1, b.life) });
@@ -343,10 +393,37 @@ class Game {
     if (this.fade > 0) View.rect(0, 0, W, H, "#07060f", this.fade);
   }
 
+  drawSparks(camera) {
+    for (const s of this.sparks) {
+      const t = 1 - s.life / s.full;
+      const x = s.x - camera;
+      if (s.star) {
+        const n = s.star * (0.5 + t * 0.7);
+        for (let i = 0; i < 4; i++) {
+          const a = s.turn + (i * Math.PI) / 2;
+          const from = n * t * 0.8;
+          View.line(x + Math.cos(a) * from, s.y + Math.sin(a) * from, x + Math.cos(a) * n, s.y + Math.sin(a) * n, i % 2 ? "#ffe0a0" : "#ffffff", 1 - t * 0.5);
+        }
+        if (t < 0.4) View.rect(x - 2, s.y - 2, 4, 4, "#ffffff");
+      }
+      if (s.ring) {
+        const n = s.ring * (1 - (1 - t) ** 3);
+        for (let a = 0; a < 40; a++) View.rect(x + Math.cos((a / 40) * Math.PI * 2) * n - 2, s.y + Math.sin((a / 40) * Math.PI * 2) * n * 0.8 - 2, 4 - t * 3, 4 - t * 3, s.color, 1 - t);
+      }
+      if (s.wave) {
+        const n = s.wave * (1 - (1 - t) ** 2);
+        for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
+          const h = Math.max(1, (14 - i * 2) * (1 - t));
+          View.rect(x + side * (n - i * 6) - 2, s.y - h, 4, h, i < 2 ? "#f4fdff" : "#8fd4f0", 1 - t);
+        }
+      }
+    }
+  }
   drawStitches(camera) {
     const { boss, time } = this.sewing;
     const count = Math.min(9, Math.floor(time * 6));
-    const from = [this.nubi.x - camera, this.nubi.y - 12];
+    const [hx, hy] = this.nubi.hand();
+    const from = [hx - camera, hy];
     let last = from;
     for (let i = 0; i < count; i++) {
       const point = [boss.x - camera + (i % 2 ? 24 : -24), boss.y - 12 - i * 7];
@@ -375,6 +452,8 @@ class Game {
           }
         }
     }
+    // 조각보에 누비가 가려지지 않게 위에 한 번 더 그립니다.
+    if (this.quiltTime > 0 && this.mode === "play") this.nubi.draw(camera, this.dawn);
     if (this.sweepTime > 0) {
       const t = 1 - this.sweepTime / 0.6;
       for (const side of [-1, 1])
@@ -392,7 +471,7 @@ class Game {
     const { g } = View;
     View.rect(0, 0, W, H, "#07060f", 0.36);
     View.sprite("ssari", 180, 300, {});
-    View.sprite("nubi_front_night", 320, 300);
+    this.nubi.draw(0, 0);
     g.save();
     g.translate(320, 62);
     g.scale(4, 4);
@@ -405,18 +484,22 @@ class Game {
   }
   drawPause() {
     View.rect(0, 0, W, H, "#07060f", 0.72);
-    View.text("잠시 멈춤", 320, 74, 14, "#fff2d8", { align: "center", bold: true });
-    Hud.legend(110);
-    TEXT.skills.forEach((name, i) => {
-      View.sprite(`skill_${"qwer"[i]}`, 110 + i * 130, 196, { glow: 0 });
-      View.text(name, 128 + i * 130, 188, 11, "#ffe0b0");
+    View.text("잠시 멈춤", 320, 20, 14, "#fff2d8", { align: "center", bold: true });
+    Hud.legend(48);
+    TEXT.moves.forEach(([keys, name, help, learned], i) => {
+      const [x, y] = [i % 2 ? 330 : 40, 112 + Math.floor(i / 2) * 21];
+      const known = !learned || this.nubi.learned;
+      let at = x;
+      for (const key of keys) at += View.key(key, at, y, { on: known }) + 2;
+      View.text(name, x + 62, y + 1, 11, known ? "#ffe0b0" : "#7a7898");
+      View.text(known ? help : TEXT.locked, x + 146, y + 3, 9, "#a8a0c0");
     });
     TEXT.items.forEach((name, i) => {
-      View.sprite(`item${i + 1}`, 110 + i * 130, 232, { glow: 0 });
-      View.text(name, 128 + i * 130, 220, 11, "#ffe0b0");
-      View.text(TEXT.itemHelp[i], 110 + i * 130 - 8, 244, 9, "#a8a0c0");
+      View.sprite(`item${i + 1}`, 60 + i * 145, 284, { glow: 0 });
+      View.text(`${i + 1} ${name}`, 74 + i * 145, 272, 11, "#ffe0b0");
+      View.text(TEXT.itemHelp[i], 74 + i * 145, 288, 9, "#a8a0c0");
     });
-    View.text("Enter를 누르면 이어서 합니다", 320, 288, 11, "#c8bcd8", { align: "center" });
+    View.text("Enter를 누르면 이어서 합니다", 320, 318, 11, "#c8bcd8", { align: "center" });
   }
   drawDown() {
     const t = Math.min(1, this.downTime * 1.6);

@@ -44,6 +44,10 @@ class World {
   onPlank(it) {
     return it.onGround && this.planks.some((p) => Math.abs(it.y - p.y) < 1 && it.x + it.w / 2 > p.x && it.x - it.w / 2 < p.x + p.w);
   }
+  // (x, y)에 디딜 단단한 바닥이 있는지
+  standing(x, y) {
+    return this.boxes().some((b) => x > b.x && x < b.x + b.w && Math.abs(b.y - y) < 3) || this.planks.some((p) => x > p.x && x < p.x + p.w && Math.abs(p.y - y) < 3);
+  }
   floorAhead(it) {
     const x = it.x + it.face * (it.w / 2 + 3);
     return this.boxes().some((b) => x > b.x && x < b.x + b.w && Math.abs(b.y - it.y) < 3) && this.free(x, it.y, 4, it.h - 2);

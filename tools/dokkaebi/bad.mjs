@@ -137,7 +137,7 @@ function nungeum() {
 
 // 쿵쿵. 자루를 용수철처럼 구부려 뛰는 망치. 부러진 자루 끝이 바닥을 움켜쥡니다.
 // shaft는 자루의 휘어짐, head는 쇠머리의 자리, turn은 쇠머리의 기울기입니다.
-const SHAFT = [[-7, -8], [-19, -26], [-17, -48], [0, -72]];
+export const SHAFT = [[-7, -8], [-19, -26], [-17, -48], [0, -72]];
 export function kungkung({ shaft = SHAFT, head: [hx, hy] = [6, -84], turn: [cos, sin] = [0.96, 0.27], loose = true } = {}) {
   const s = new Sprite();
   if (loose) puddle(s, -34, 26);

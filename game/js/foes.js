@@ -3,8 +3,8 @@ const touching = (a, b) => Math.abs(a.x - b.x) * 2 < a.w + b.w && a.y > b.y - b.
 
 // 날아가는 것. y는 아래쪽 끝입니다.
 class Shot {
-  constructor(look, x, y, vx, vy, { good = false, life = 3, w = 8, h = 8, fall = 0, breaks = true, spin = 0, wait = 0 } = {}) {
-    Object.assign(this, { look, x, y, vx, vy, good, life, w, h, fall, breaks, spin, wait, angle: 0, hits: new Set(), startX: x, startY: y });
+  constructor(look, x, y, vx, vy, { good = false, life = 3, w = 8, h = 8, fall = 0, breaks = true, spin = 0, wait = 0, power = 1 } = {}) {
+    Object.assign(this, { look, x, y, vx, vy, good, life, w, h, fall, breaks, spin, wait, power, angle: 0, hits: new Set(), startX: x, startY: y });
   }
   update(dt, game) {
     if (this.wait > 0) return void (this.wait -= dt);
@@ -17,22 +17,25 @@ class Shot {
       for (const foe of game.foes)
         if (!this.hits.has(foe) && touching(this, foe.body())) {
           this.hits.add(foe);
-          if (foe.damage(2, Math.sign(this.vx), game)) {
-            foe.bind(1.8);
-            game.nubi.warm(10);
+          if (foe.damage(this.power, Math.sign(this.vx), game, { push: 40 })) {
+            game.nubi.warm(4);
+            game.spark(this.x, this.y - 6, 1);
+            this.life = 0;
           }
         }
     } else if (touching(this, { ...game.nubi, h: game.nubi.h - 3 })) {
       if (game.nubi.damage(this.x, game)) this.life = 0;
     }
-    if (this.look !== "wave" && this.look !== "needle" && !game.world.free(this.x, this.y, 2, 2)) {
+    if (this.look !== "wave" && !game.world.free(this.x, this.y, 2, 2)) {
       this.life = 0;
-      game.dust(this.x, this.y, 3);
+      if (this.good) game.sparkle(this.x, this.y - 4, 4, "#ffb45c");
+      else game.dust(this.x, this.y, 3);
     }
   }
   draw(camera, game) {
     const x = this.x - camera;
     if (this.wait > 0) {
+      if (this.good) return;
       if (Math.floor(this.wait * 12) % 2) View.rect(x - 5, 26, 10, 2, "#6cc3f5", 0.9);
       View.rect(x, 28, 1, 230, "#6cc3f5", 0.16);
       return;
@@ -44,23 +47,13 @@ class Shot {
       }
       return View.glow(x, this.y - 6, 26, 20, "#2f7fe0", 0.7);
     }
-    if (this.look === "needle") {
-      const n = Math.abs(this.x - this.startX);
-      let last = [this.startX - camera, this.startY];
-      for (let i = 1; i <= 12; i++) {
-        const point = [this.startX - camera + ((this.x - this.startX) * i) / 12, this.startY - 3 + Math.sin(i * 0.9 + game.time * 20) * Math.min(5, n / 20)];
-        View.line(...last, ...point, "#e0404c");
-        last = point;
-      }
-      return View.sprite("needle", x, this.y - 4, { flip: this.vx < 0 });
-    }
     View.sprite(this.look, x, this.y - this.h / 2, { angle: this.angle });
   }
 }
 
 class Foe {
   constructor(x, y, hp, w, h) {
-    Object.assign(this, { x, y, hp, full: hp, w, h, vx: 0, vy: 0, face: -1, time: Math.random() * 3, state: "idle", clock: 0, flash: 0, bound: 0, gone: false, boss: false });
+    Object.assign(this, { x, y, hp, full: hp, w, h, vx: 0, vy: 0, face: -1, time: Math.random() * 3, state: "idle", clock: 0, flash: 0, bound: 0, stun: 0, held: false, squash: 0, squashSpeed: 0, gone: false, boss: false });
   }
   body() {
     return this;
@@ -72,16 +65,23 @@ class Foe {
   bind(seconds) {
     this.bound = seconds;
   }
-  damage(amount, push, game) {
+  // push는 밀려나는 쪽(-1, 0, 1)이고, 얼마나 밀리고 떠오르는지는 기술마다 다릅니다.
+  damage(amount, side, game, { push = 120, lift = 0 } = {}) {
     if (this.gone || this.hp <= 0) return false;
     this.hp -= amount;
     this.flash = 1;
-    if (!this.boss) this.vx = push * 120;
+    this.squashSpeed = -4.5;
+    if (!this.boss) this.knock(side * push, lift);
     game.hold = Math.max(game.hold, 0.045);
-    game.inkSplash(this.x, this.y - this.h / 2, 7, push);
+    game.inkSplash(this.x, this.y - this.h / 2, 7, side);
     Sound.play("hit");
     if (this.hp <= 0) this.beaten(game);
     return true;
+  }
+  knock(vx, lift) {
+    this.vx = vx;
+    this.stun = 0.28;
+    if (lift) this.vy = -lift;
   }
   beaten(game) {
     this.gone = true;
@@ -91,7 +91,9 @@ class Foe {
   tick(dt, game) {
     this.fade(dt);
     this.clock += dt;
-    if (this.bound > 0 && !this.boss) return;
+    this.stun = Math.max(0, this.stun - dt);
+    if (this.held) return;
+    if (!this.boss && (this.bound > 0 || this.stun > 0)) return this.drift(dt, game);
     this.think(dt, game);
     if (!this.gone && this.hp > 0 && this.dangerous() && touching(this.body(), { ...game.nubi, h: game.nubi.h - 3 })) game.nubi.damage(this.x, game);
   }
@@ -99,31 +101,59 @@ class Foe {
     this.flash = Math.max(0, this.flash - dt * 7);
     this.bound = Math.max(0, this.bound - dt);
     this.time += dt;
+    this.squashSpeed += (-this.squash * 380 - this.squashSpeed * 16) * dt;
+    this.squash = Math.max(-0.35, Math.min(0.35, this.squash + this.squashSpeed * dt));
+  }
+  // 맞거나 묶여서 스스로 움직이지 못하는 동안
+  drift(dt, game) {
+    this.vx *= 0.92;
+    this.vy += 800 * dt;
+    const air = !this.onGround;
+    game.world.move(this, dt);
+    if (air && this.onGround) this.squashSpeed = -4;
+    if (this.y > H + 40) this.gone = true;
+  }
+  get stretch() {
+    return { sx: 1 - this.squash * 0.8, sy: 1 + this.squash };
   }
   dangerous() {
     return true;
   }
-  drawThread(camera, wide, tall) {
-    if (this.bound <= 0) return;
-    for (let i = 0; i < 3; i++) View.line(this.x - camera - wide, this.y - tall * (0.3 + i * 0.25), this.x - camera + wide, this.y - tall * (0.15 + i * 0.25), "#e0404c");
+  // 몸에 감긴 실. 앞쪽은 밝게, 뒤로 돌아간 쪽은 어둡게 그립니다. progress만큼만 감습니다.
+  drawThread(camera, progress = this.bound > 0 ? 1 : 0) {
+    if (progress <= 0) return;
+    const { wide, tall } = this.wrap;
+    const turns = 3;
+    let last = null;
+    for (let i = 0; i <= turns * 14 * progress; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      const point = [this.x - camera + Math.cos(a) * wide, this.y - tall * (0.2 + (i / (turns * 14)) * 0.5) + Math.sin(a) * wide * 0.22];
+      if (last && Math.sin(a) > -0.1) View.line(...last, ...point, "#f0485a");
+      last = point;
+    }
   }
 }
 
 class Blob extends Foe {
   constructor(x, y) {
-    super(x, y, 3, 20, 12);
+    super(x, y, 4, 20, 12);
+    this.wrap = { wide: 12, tall: 13 };
   }
   think(dt, game) {
-    const gap = game.nubi.x - this.x;
-    const near = Math.abs(gap) < 110 && Math.abs(game.nubi.y - this.y) < 60;
+    const gap = game.prey.x - this.x;
+    const near = Math.abs(gap) < 110 && Math.abs(game.prey.y - this.y) < 60;
     if (this.onGround) {
-      if (this.state === "hop") this.go("idle");
+      if (this.state === "hop") {
+        this.go("idle");
+        this.squashSpeed = -5;
+      }
       if (near) this.face = Math.sign(gap) || 1;
       // 뛰어내릴 자리가 옥상 밖이면 뛰지 않습니다.
       const lands = game.world.floorAhead({ ...this, x: this.x + this.face * 55 });
       if (near && lands && this.clock > 1.3) {
         this.go("hop");
         this.vy = -210;
+        this.squashSpeed = 4;
         this.vx = this.face * 100;
       } else {
         this.vx = this.face * (near && this.clock > 0.9 ? 0 : 24);
@@ -136,38 +166,59 @@ class Blob extends Foe {
   }
   draw(camera) {
     const name = this.state === "hop" ? "blob_jump" : `blob${Math.floor(this.time * 6) % 4}`;
-    View.sprite(name, this.x - camera, this.y, { flip: this.face < 0, flash: this.flash });
-    this.drawThread(camera, 11, 12);
+    View.sprite(name, this.x - camera, this.y, { flip: this.face < 0, flash: this.flash, ...this.stretch });
+    this.drawThread(camera);
   }
 }
 
 class Wisp extends Foe {
   constructor(x, y) {
-    super(x, y, 2, 13, 15);
+    super(x, y, 3, 13, 15);
     this.home = { x, y };
+    this.base = y;
     this.clock = 1;
+    this.wrap = { wide: 8, tall: 15 };
+  }
+  knock(vx, lift) {
+    super.knock(vx, 0);
+    this.vy = -lift * 0.6;
+  }
+  // 떠 있는 불이라 떨어지지 않고 밀려난 자리에서 멈춥니다.
+  drift(dt) {
+    this.vx *= 0.92;
+    this.vy *= 0.9;
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+    this.settle();
+  }
+  settle() {
+    this.home.y = this.y - Math.sin(this.time * 2) * 13;
   }
   think(dt, game) {
-    const gap = game.nubi.x - this.x;
+    const gap = game.prey.x - this.x;
     const near = Math.abs(gap) < 190;
     this.face = Math.sign(gap) || 1;
-    const goal = near ? game.nubi.x - this.face * 96 : this.home.x;
+    const goal = near ? game.prey.x - this.face * 96 : this.home.x;
     this.vx += (Math.sign(goal - this.x) * 42 - this.vx) * dt * 2.5;
     this.x += this.vx * dt;
+    this.home.y += (this.base - this.home.y) * dt * 1.2;
     this.y = this.home.y + Math.sin(this.time * 2) * 13;
     if (near && this.clock > 2.6) {
       this.clock = 0;
-      const [dx, dy] = [gap, game.nubi.y - 14 - this.y];
+      const [dx, dy] = [gap, game.prey.y - 14 - this.y];
       const far = Math.hypot(dx, dy) || 1;
       game.shots.push(new Shot("ember", this.x, this.y - 2, (dx / far) * 105, (dy / far) * 105, { w: 6, h: 6, life: 3 }));
     }
   }
   draw(camera) {
     const swell = this.clock > 2.2 ? 1.2 : 1;
-    View.sprite(`wisp${Math.floor(this.time * 8) % 4}`, this.x - camera, this.y, { flash: this.flash, sx: swell, sy: swell });
-    this.drawThread(camera, 7, 14);
+    View.sprite(`wisp${Math.floor(this.time * 8) % 4}`, this.x - camera, this.y, { flash: this.flash, sx: swell * this.stretch.sx, sy: swell * this.stretch.sy });
+    this.drawThread(camera);
   }
 }
+
+// tools/game/things.mjs가 자세 사이마다 만들어 둔 그림의 수
+const TWEENS = 4;
 
 class Boss extends Foe {
   constructor(id, x, y, hp, w, h) {
@@ -193,11 +244,22 @@ class Boss extends Foe {
   tick(dt, game) {
     super.tick(dt * this.speed, game);
   }
+  // 자세가 바뀌면 두 자세 사이의 그림을 차례로 거쳐 갑니다.
+  pose(name, time) {
+    if (name !== this.shown?.name) this.shown = { from: this.shown?.name ?? name, name, at: this.time };
+    const t = (this.time - this.shown.at) / time;
+    if (t >= 1 || t < 0) return name;
+    const step = Math.min(TWEENS - 1, Math.floor(t * TWEENS));
+    const [a, b] = [this.shown.from, name].map((n) => n.replace(/idle\d/, "idle0"));
+    const [ahead, behind] = [`${this.id}_${a}_${b}_${step}`, `${this.id}_${b}_${a}_${TWEENS - 1 - step}`];
+    return ART[ahead] ? ahead.slice(this.id.length + 1) : ART[behind] ? behind.slice(this.id.length + 1) : name;
+  }
 }
 
 class Gamtu extends Boss {
   constructor(x, y) {
-    super("gamtu", x, y, 26, 66, 44);
+    super("gamtu", x, y, 36, 66, 44);
+    this.wrap = { wide: 28, tall: 46 };
     this.turn = 0;
   }
   dangerous() {
@@ -209,7 +271,7 @@ class Gamtu extends Boss {
   }
   think(dt, game) {
     if (["wait", "tired", "good"].includes(this.state)) return;
-    const gap = game.nubi.x - this.x;
+    const gap = game.prey.x - this.x;
     const angry = this.hp < this.full / 2;
     if (this.state === "idle") {
       if (Math.abs(gap) > 30) this.face = Math.sign(gap);
@@ -230,7 +292,7 @@ class Gamtu extends Boss {
       if (!this.poured) {
         this.poured = true;
         for (let i = 0; i < (angry ? 8 : 6); i++) {
-          const x = game.nubi.x + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 46;
+          const x = game.prey.x + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 46;
           game.shots.push(new Shot("key", x, 30, 0, 90, { fall: 420, w: 10, h: 10, spin: 5, wait: 0.75 + i * 0.13 }));
         }
         Sound.play("key");
@@ -255,16 +317,17 @@ class Gamtu extends Boss {
   }
   draw(camera) {
     const wave = Math.floor(this.time * 5) % 4;
-    const name = { rear: "gamtu_rear", spit: "gamtu_spit", coil: "gamtu_rear", rush: "gamtu_low", dizzy: "gamtu_low", tired: "gamtu_low", good: `gamtu_good${wave}` }[this.state] ?? `gamtu_idle${wave}`;
+    const name = { rear: "rear", spit: "spit", coil: "rear", rush: "low", dizzy: "low", tired: "low", good: `good${wave}` }[this.state] ?? `idle${wave}`;
     const jitter = this.state === "coil" ? Math.round(Math.sin(this.time * 60)) : 0;
-    View.sprite(name, this.x - camera + jitter, this.y, { flip: this.face < 0, flash: this.flash * 0.8 });
-    this.drawThread(camera, 34, 40);
+    View.sprite(`gamtu_${this.pose(name, this.state === "rush" ? 0.1 : 0.18)}`, this.x - camera + jitter, this.y, { flip: this.face < 0, flash: this.flash * 0.6, sx: 1 - this.squash * 0.25, sy: 1 + this.squash * 0.3 });
+    this.drawThread(camera);
   }
 }
 
 class Kungkung extends Boss {
   constructor(x, y) {
-    super("kungkung", x, y, 38, 44, 84);
+    super("kungkung", x, y, 54, 44, 84);
+    this.wrap = { wide: 17, tall: 70 };
     this.turn = 0;
   }
   dangerous() {
@@ -276,7 +339,7 @@ class Kungkung extends Boss {
   }
   think(dt, game) {
     if (["wait", "tired", "good"].includes(this.state)) return;
-    const gap = game.nubi.x - this.x;
+    const gap = game.prey.x - this.x;
     const angry = this.hp < this.full / 2;
     const { from, to } = game.arena;
     if (this.state === "idle") {
@@ -294,6 +357,7 @@ class Kungkung extends Boss {
       if (this.y >= this.home && this.vy > 0) {
         this.y = this.home;
         this.go("slam");
+        this.squashSpeed = -7;
         View.shake = 9;
         Sound.play("slam");
         for (const side of [-1, 1]) game.shots.push(new Shot("wave", this.x + this.face * 30 + side * 14, this.home, side * 175, 0, { w: 14, h: 18, life: 1.5, breaks: false }));
@@ -313,8 +377,8 @@ class Kungkung extends Boss {
     const wave = Math.floor(this.time * 3) % 2;
     const name = { crouch: "crouch", wind: "crouch", air: "air", slam: "slam", stuck: "slam", tired: "slam", toss: "toss", good: `good${wave}` }[this.state] ?? `idle${wave}`;
     const jitter = this.state === "crouch" || (this.state === "stuck" && this.clock > 0.9) ? Math.round(Math.sin(this.time * 55)) : 0;
-    View.sprite(`kungkung_${name}`, this.x - camera + jitter, this.y, { flip: this.face < 0, flash: this.flash * 0.8 });
+    View.sprite(`kungkung_${this.pose(name, { air: 0.12, slam: 0.07 }[this.state] ?? 0.22)}`, this.x - camera + jitter, this.y, { flip: this.face < 0, flash: this.flash * 0.6, sx: 1 - this.squash * 0.25, sy: 1 + this.squash * 0.3 });
     if (this.state === "air") View.rect(this.x - camera - 20, this.home, 40, 2, "#05040c", 0.6);
-    this.drawThread(camera, 24, 60);
+    this.drawThread(camera);
   }
 }

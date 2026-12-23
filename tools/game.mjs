@@ -16,7 +16,7 @@ const gameDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..",
 const artDir = path.join(gameDir, "art");
 mkdirSync(artDir, { recursive: true });
 
-const frames = Object.entries({ ...nubiFrames("night"), ...nubiFrames("day"), ...thingFrames() }).map(([name, sprite]) => {
+const frames = Object.entries({ ...nubiFrames(), ...thingFrames() }).map(([name, sprite]) => {
   const { left, right, top, bottom } = sprite.bounds();
   return { name, sprite, left, top, w: right - left + 1, h: bottom - top + 1 };
 });

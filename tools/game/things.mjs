@@ -1,5 +1,5 @@
 // 게임에만 쓰는 작은 그림들. 먹물 방울, 도깨비불, 단추 그림.
-import { gamtu, kungkung, RIM } from "../dokkaebi/bad.mjs";
+import { gamtu, kungkung, RIM, SHAFT } from "../dokkaebi/bad.mjs";
 import { good } from "../dokkaebi/good.mjs";
 import { FIRE, Sprite } from "../dokkaebi/sprite.mjs";
 
@@ -47,13 +47,27 @@ function warm(sprite) {
 
 const turn = (angle) => [Math.cos(angle), Math.sin(angle)];
 const hammer = {
-  idle0: {},
+  idle0: { shaft: SHAFT, head: [6, -84] },
   idle1: { shaft: [[-7, -8], [-20, -26], [-18, -47], [0, -70]], head: [6, -82] },
   crouch: { shaft: [[-7, -8], [-25, -20], [-27, -38], [-10, -54]], head: [-6, -66], turn: turn(-0.3) },
   air: { shaft: [[-4, -10], [-10, -30], [-9, -52], [-2, -76]], head: [2, -88], turn: turn(-0.45) },
   slam: { shaft: [[-14, -8], [-22, -32], [-6, -54], [20, -46]], head: [27, -37], turn: turn(1.25) },
   toss: { shaft: [[-7, -8], [-16, -28], [-8, -50], [14, -68]], head: [22, -76], turn: turn(0.7) },
 };
+
+// 두 자세 사이의 그림 네 장. 바로 바뀌지 않고 이 그림들을 거쳐 갑니다.
+const TWEENS = 4;
+const between = (a, b, t) => (Array.isArray(a) ? a.map((v, i) => between(v, b[i], t)) : a + (b - a) * t);
+function tweens(poses, pairs, draw) {
+  return pairs.flatMap(([from, to]) =>
+    Array.from({ length: TWEENS }, (_, i) => {
+      const u = (i + 1) / (TWEENS + 1);
+      const t = u * u * (3 - 2 * u);
+      const mixed = Object.fromEntries(Object.keys(poses[from]).map((key) => [key, between(poses[from][key], poses[to][key], t)]));
+      return [`${from}_${to}_${i}`, draw(mixed)];
+    }),
+  );
+}
 
 function icon(draw) {
   const s = new Sprite();
@@ -87,6 +101,10 @@ export function thingFrames() {
   for (const [name, options] of Object.entries(hammer)) frames[`kungkung_${name}`] = kungkung({ ...options, loose: false });
   frames.kungkung_good0 = warm(kungkung({ loose: false }));
   frames.kungkung_good1 = warm(kungkung({ ...hammer.idle1, loose: false }));
+  for (const pose of Object.values(hammer)) pose.turn ??= [0.96, 0.27];
+  for (const [name, sprite] of tweens(hammer, [["idle0", "crouch"], ["crouch", "air"], ["air", "slam"], ["slam", "idle0"], ["crouch", "toss"], ["toss", "idle0"]], (p) => kungkung({ ...p, loose: false }))) frames[`kungkung_${name}`] = sprite;
+  const heads = { idle0: { head: [0, 0] }, rear: { head: [-16, -4] }, spit: { head: [16, 14] }, low: { head: [10, 36] } };
+  for (const [name, sprite] of tweens(heads, [["idle0", "rear"], ["rear", "spit"], ["spit", "idle0"], ["rear", "low"], ["low", "idle0"]], (p) => gamtu({ ...p, loose: false }))) frames[`gamtu_${name}`] = sprite;
   for (const d of good) frames[d.id] = d.draw();
 
   frames.key = icon((s) => {
@@ -95,6 +113,13 @@ export function thingFrames() {
     s.rect(-3, -4, 6, 1, "#c4d0e8");
     s.rect(-1, -2, 2, 2, FIRE.bad.inner);
     s.glow(0, 0, 12, 12, FIRE.bad.outer, 0.4);
+  });
+  frames.key_good = icon((s) => {
+    s.rect(-4, -4, 8, 8, "#7a4632");
+    s.rect(-4, -4, 8, 6, "#f0c890");
+    s.rect(-3, -4, 6, 1, "#fff4dc");
+    s.rect(-1, -2, 2, 2, FIRE.good.outer);
+    s.glow(0, 0, 13, 13, FIRE.good.outer, 0.5);
   });
   frames.brick = icon((s) => {
     s.part("#a05848", (m, c) => m.poly([[-6, -4], [5, -5], [6, 3], [-5, 5]], c), { side: 2, light: 0.3 });
@@ -131,6 +156,38 @@ export function thingFrames() {
       s.dot(i, k, "#fff6ea");
       s.dot(k, i, "#fff6ea");
     }
+  });
+  const spark = (s, dots) => dots.forEach(([x, y]) => s.dot(x, y, "#ffd890"));
+  frames.skill_q_up = icon((s) => {
+    needle(s, 0, 6, 0, -7);
+    s.stroke([[-6, 5], [-7, -1], [-4, -6]], 1, 1, "#a8e4f4");
+    s.stroke([[6, 5], [7, -1], [4, -6]], 1, 1, "#a8e4f4");
+  });
+  frames.skill_q_down = icon((s) => {
+    needle(s, 0, -6, 0, 6);
+    s.rect(-7, 7, 15, 1, "#a8e4f4");
+    spark(s, [[-5, 4], [-7, 2], [5, 4], [7, 2]]);
+  });
+  frames.skill_w_down = icon((s) => {
+    for (const x of [-6, 0, 6]) {
+      s.stroke([[x - 2, 0], [x + 2, 5]], 1, 1, "#f0485a");
+      s.stroke([[x + 2, 0], [x - 2, 5]], 1, 1, "#f0485a");
+    }
+    s.rect(-8, 6, 17, 1, "#8a7a80");
+    needle(s, -4, -7, 2, -2);
+  });
+  frames.skill_w_up = icon((s) => {
+    for (const [x, y] of [[-6, -6], [1, -2], [-4, 3], [4, 5]]) {
+      s.rect(x, y, 5, 5, "#7a4632");
+      s.rect(x, y, 5, 4, "#f0c890");
+      s.rect(x + 2, y + 1, 1, 1, FIRE.good.outer);
+    }
+  });
+  frames.skill_e_down = icon((s) => {
+    cotton(s, 1, 3);
+    s.rect(-2, -7, 2, 5, "#fff6ea");
+    s.rect(3, -6, 2, 4, "#fff6ea");
+    s.dot(4, 2, "#d42c38");
   });
   frames.item1 = icon((s) => {
     for (let y = 0; y < 7; y++) s.rect(-7 + Math.floor((y * y) / 9), y - 1, 15 - Math.floor((y * y) / 9) * 2, 1, y < 2 ? "#8a7a80" : "#5a4a58");
