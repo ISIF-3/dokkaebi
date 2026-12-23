@@ -3,7 +3,7 @@
 import { mix } from "../backgrounds/kit.mjs";
 import { FIRE, INK, Sprite, curve } from "./sprite.mjs";
 
-const RIM = "#7fb8e8";
+export const RIM = "#7fb8e8";
 const { outer, inner, core } = FIRE.bad;
 
 // 몸에서 흘러내리는 먹물
@@ -29,13 +29,14 @@ function block(s, { x, y, dx, dy }, from, to, half, color) {
 }
 
 // 감투. 몸을 치켜든 지네 같은 키보드. 자판이 비늘처럼 덮였고, 빠진 자리마다 푸른 불이 비칩니다.
-function gamtu() {
+// head는 치켜든 머리를 옮긴 거리, loose는 흩어지는 자판을 함께 그릴지입니다.
+export function gamtu({ head: [hx, hy] = [0, 0], loose = true } = {}) {
   const s = new Sprite();
   puddle(s, -40, 24);
   s.stroke([[-38, -12], [-46, -14], [-47, -26], [-40, -32], [-43, -40]], 2, 2, "#2b2f52");
   s.part("#6a7698", (m, c) => m.rect(-46, -46, 6, 6, c), { side: 1, light: 0.5 });
   s.rect(-45, -49, 4, 3, "#c4d0e0");
-  const body = curve([[-38, -14], [-22, -14], [-3, -16], [9, -29], [9, -48], [18, -62], [32, -63]], 300);
+  const body = curve([[-38, -14], [-22, -14], [-3, -16], [9 + hx * 0.2, -29 + hy * 0.2], [9 + hx * 0.6, -48 + hy * 0.6], [18 + hx, -62 + hy], [32 + hx, -63 + hy]], 300);
   // 배에 돋은 자판 다리
   for (let x = -36; x < 14; x += 8) {
     s.rect(x, -6, 5, 6, "#3b4064");
@@ -61,23 +62,25 @@ function gamtu() {
     }
   });
   // 앞머리에 얹혀 정체를 가리는 감투와 빨간 헝겊
-  s.rect(20, -76, 17, 3, inner);
-  s.rect(23, -75, 11, 1, core);
-  s.part("#17162a", (m, c) => {
+  const hat = new Sprite();
+  hat.rect(20, -76, 17, 3, inner);
+  hat.rect(23, -75, 11, 1, core);
+  hat.part("#17162a", (m, c) => {
     m.poly([[18, -77], [17, -97], [28, -98], [29, -90], [39, -89], [40, -77]], c);
     m.rect(14, -79, 30, 3, c);
   }, { side: 3, light: 0.22 });
-  for (let y = -95; y < -80; y += 3) for (let x = 20 + ((y + 95) % 2); x < 38; x += 3) if (y > -88 || x < 28) s.dot(x, y, "#2e2d4a");
-  s.rect(31, -87, 6, 6, "#c8383c");
-  s.rect(31, -87, 6, 1, "#f07060");
-  for (const [x, y] of [[30, -85], [37, -83], [33, -80]]) s.dot(x, y, "#f0d0b0");
+  for (let y = -95; y < -80; y += 3) for (let x = 20 + ((y + 95) % 2); x < 38; x += 3) if (y > -88 || x < 28) hat.dot(x, y, "#2e2d4a");
+  hat.rect(31, -87, 6, 6, "#c8383c");
+  hat.rect(31, -87, 6, 1, "#f07060");
+  for (const [x, y] of [[30, -85], [37, -83], [33, -80]]) hat.dot(x, y, "#f0d0b0");
+  s.add(hat, hx, hy);
   s.rim(RIM, 0.75);
   // 뱉어 내는 자판
-  for (const [x, y, n] of [[40, -62, 5], [48, -56, 5], [52, -65, 4], [57, -52, 4]]) {
+  for (const [x, y, n] of loose ? [[40, -62, 5], [48, -56, 5], [52, -65, 4], [57, -52, 4]] : []) {
     s.rect(x, y, n, n, "#4d5480");
     s.rect(x, y, n, 1, "#a8b4d4");
   }
-  s.glow(29, -73, 26, 16, outer, 0.6);
+  s.glow(29 + hx, -73 + hy, 26, 16, outer, 0.6);
   return s;
 }
 
@@ -133,21 +136,24 @@ function nungeum() {
 }
 
 // 쿵쿵. 자루를 용수철처럼 구부려 뛰는 망치. 부러진 자루 끝이 바닥을 움켜쥡니다.
-function kungkung() {
+// shaft는 자루의 휘어짐, head는 쇠머리의 자리, turn은 쇠머리의 기울기입니다.
+const SHAFT = [[-7, -8], [-19, -26], [-17, -48], [0, -72]];
+export function kungkung({ shaft = SHAFT, head: [hx, hy] = [6, -84], turn: [cos, sin] = [0.96, 0.27], loose = true } = {}) {
   const s = new Sprite();
-  puddle(s, -34, 26);
-  const shaft = [[-7, -8], [-19, -26], [-17, -48], [0, -72]];
+  if (loose) puddle(s, -34, 26);
+  const [middle, usual] = [shaft, SHAFT].map((points) => curve(points, 10)[5]);
+  const [mx, my] = [middle.x - usual.x, middle.y - usual.y].map(Math.round);
   // 갈라져 발이 된 자루 끝
   for (const [x, w] of [[-29, 4], [-20, 5], [-8, 5], [4, 5], [14, 4]]) s.stroke([[-8, -14], [(x - 8) / 2 - 1, -9], [x, -1]], w + 2, 2, x < -10 ? "#6a4630" : "#8f6038");
   s.part("#9a683c", (m, c) => m.stroke(shaft, 14, 12, c), { side: 4, light: 0.25 });
   for (const k of [-2, 2]) s.stroke(shaft.map(([x, y]) => [x + k, y]), 1, 1, "#6a4630");
   // 벽을 친 만큼 감아 놓은 때 묻은 천
-  for (const [x, y] of [[-24, -40], [-23, -34], [-22, -28]]) {
+  for (const [x, y] of [[-24 + mx, -40 + my], [-23 + mx, -34 + my], [-22 + mx, -28 + my]]) {
     s.part("#8a8494", (m, c) => m.poly([[x, y], [x + 15, y - 2], [x + 15, y + 3], [x, y + 5]], c), { side: 3 });
   }
-  s.stroke([[-22, -36], [-31, -33], [-35, -25], [-42, -24]], 3, 1, "#6a6478");
+  s.stroke([[-22, -36], [-31, -33], [-35, -25], [-42, -24]].map(([x, y]) => [x + mx, y + my]), 3, 1, "#6a6478");
   // 앞으로 쏠린 쇠머리
-  const tilt = (x, y) => [6 + x * 0.96 - y * 0.27, -84 + x * 0.27 + y * 0.96];
+  const tilt = (x, y) => [hx + x * cos - y * sin, hy + x * sin + y * cos];
   const face = (points) => points.map(([x, y]) => tilt(x, y));
   s.part("#58637e", (m, c) => {
     m.poly(face([[-24, -13], [24, -13], [24, 13], [-24, 13]]), c);
@@ -159,13 +165,13 @@ function kungkung() {
   crack(s, face([[17, -9], [9, -4], [14, 2], [6, 9]]));
   crack(s, face([[-9, -3], [0, -7], [9, -4]]));
   // 떨어지지 않은 벽돌 조각
-  s.part("#a05848", (m, c) => m.poly(face([[33, -9], [40, -7], [39, 5], [33, 7]]), c), { side: 1 });
+  if (loose) s.part("#a05848", (m, c) => m.poly(face([[33, -9], [40, -7], [39, 5], [33, 7]]), c), { side: 1 });
   s.rim(RIM, 0.8);
-  for (const [x, y, w, h] of [[48, -66, 5, 4], [53, -78, 4, 3], [45, -52, 4, 4], [56, -58, 3, 3], [51, -42, 3, 2]]) {
+  for (const [x, y, w, h] of loose ? [[48, -66, 5, 4], [53, -78, 4, 3], [45, -52, 4, 4], [56, -58, 3, 3], [51, -42, 3, 2]] : []) {
     s.rect(x, y, w, h, "#8a5048");
     s.rect(x, y, w, 1, "#d8907c");
   }
-  s.glow(4, -84, 40, 30, outer, 0.5);
+  s.glow(hx - 2, hy, 40, 30, outer, 0.5);
   return s;
 }
 
@@ -271,9 +277,9 @@ function daegam() {
 }
 
 export const bad = [
-  { id: "gamtu", name: "감투", from: "악성 댓글을 쓰던 키보드", draw: gamtu },
+  { id: "gamtu", name: "감투", from: "악성 댓글을 쓰던 키보드", draw: () => gamtu() },
   { id: "nungeum", name: "눈금", from: "무게를 속이던 저울", draw: nungeum },
-  { id: "kungkung", name: "쿵쿵", from: "벽을 치던 망치", draw: kungkung },
+  { id: "kungkung", name: "쿵쿵", from: "벽을 치던 망치", draw: () => kungkung() },
   { id: "ttukttak", name: "뚝딱", from: "사기 전화를 걸던 전화기", draw: ttukttak },
 ];
 export const boss = { id: "daegam", name: "그믐대감", from: "거짓 고발장을 쓴 붓", draw: daegam };

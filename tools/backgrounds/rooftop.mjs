@@ -3,7 +3,7 @@
 import { Canvas, HEIGHT, P, WIDTH, drawNubi, gradeWith } from "./kit.mjs";
 import { apartment, church, ink, platform, pole, thinMoon, villa } from "./parts.mjs";
 
-function inkSky(c) {
+export function inkSky(c) {
   c.sky(0, 262, ["#0b0a1c", "#12132e", "#1f2450", "#33407a", "#4d6496"], 14);
   thinMoon(c, 92, 46);
   // 오른쪽 위에서 흘러내리는 먹물 그림자
@@ -12,7 +12,7 @@ function inkSky(c) {
 
 const SUN = { x: 511, y: 178 };
 
-function dawnSky(c) {
+export function dawnSky(c) {
   c.rect(0, 280, WIDTH, HEIGHT - 280, "#7a5078");
   c.sky(0, 290, ["#2b3566", "#5d5590", "#a96a94", "#ec8f80", "#ffc484", "#ffe6b0"], 23);
   c.glow(SUN.x, SUN.y, 270, 170, "#ff9a58", 0.5);

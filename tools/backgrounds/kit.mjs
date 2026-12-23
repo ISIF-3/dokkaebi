@@ -237,3 +237,9 @@ export function drawPerson(c, x, ground, { coat, shade, legs, hair, facing, skin
     put(5, hip + 3, 1, ground - hip - 5, rim);
   }
 }
+
+// 글자 하나의 너비와 점들. 점은 x, y를 이어 붙인 배열입니다.
+export function glyphOf(size, char) {
+  const { advance, dots } = glyph(loadFont(size), char);
+  return [advance, dots.flat()];
+}

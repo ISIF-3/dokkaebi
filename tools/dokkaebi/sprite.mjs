@@ -33,6 +33,13 @@ export class Sprite {
   dot(x, y, color) {
     this.dots.set(key(Math.round(x), Math.round(y)), rgb(color));
   }
+  // 다른 그림을 옮겨 붙입니다.
+  add(other, dx = 0, dy = 0) {
+    for (const [id, color] of other.dots) {
+      const [x, y] = id.split(",").map(Number);
+      this.dots.set(key(x + Math.round(dx), y + Math.round(dy)), color);
+    }
+  }
   erase(x, y, w = 1, h = 1) {
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.dots.delete(key(x + i, y + j));
   }

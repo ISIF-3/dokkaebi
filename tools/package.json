@@ -6,6 +6,7 @@
     "background": "node background.mjs",
     "dokkaebi": "node dokkaebi.mjs",
     "draw": "node draw.mjs",
+    "game": "node game.mjs",
     "pixelate": "node pixelate.mjs"
   },
   "dependencies": {

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>도깨비 프로토타입</title>
+<meta name="claude:search" content="서울의 밤 옥상을 달리는 2D 횡스크롤 도트 액션 게임의 프로토타입. 토끼 인형 누비를 방향키로 움직이고 스페이스바로 뛰며, 바늘과 실로 먹물에 물든 도구 도깨비를 정화한다.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; background: #07060f; overflow: hidden; }
+  body { display: grid; place-items: center; }
+  canvas { display: block; image-rendering: pixelated; }
+  #note { position: fixed; inset: auto 0 24px; margin: 0; text-align: center; color: #fff2d8; font: 16px/1.5 system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<canvas id="screen" width="640" height="360" aria-label="도깨비 게임 화면"></canvas>
+<p id="note">그림을 불러오고 있어요</p>
+<script src="js/data.js"></script>
+<script src="js/level.js"></script>
+<script src="js/text.js"></script>
+<script src="js/view.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/world.js"></script>
+<script src="js/player.js"></script>
+<script src="js/foes.js"></script>
+<script src="js/hud.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
