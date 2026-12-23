@@ -33,6 +33,6 @@ npm run pixelate -- 01_nubi_sheet.png
 
 가로 도트 수, 색, 배경 제거, 점 단위 손질은 그림마다 [`tools/recipes/`](tools/recipes)에 적습니다.
 
-원본을 줄이지 않고 한 점씩 직접 그린 도트는 [`tools/sprites/`](tools/sprites)에 글자로 적어 두고 `npm run draw`로 저장합니다.
+원본을 줄이지 않고 한 점씩 직접 그린 도트는 [`tools/sprites/`](tools/sprites)에 글자로 적어 두고 `npm run draw`로 저장합니다. 밤 장면용 색이 있는 그림은 `이름_night.png`도 함께 저장됩니다.
 
 도트 변환에는 Claude Code용 오픈소스 도트 스킬 [Codixel](https://github.com/mankidev/codixel)(MIT)의 코어를 씁니다. Node.js 말고는 설치할 것이 없습니다.
