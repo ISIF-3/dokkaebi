@@ -37,4 +37,12 @@ npm run pixelate -- 01_nubi_sheet.png
 
 배경은 [`tools/backgrounds/`](tools/backgrounds)에서 코드로 그립니다. 처음 한 번 `npm install`로 간판 글꼴을 받은 뒤 `npm run background`로 저장합니다. 간판 글꼴은 [갈무리](https://github.com/quiple/galmuri)(OFL-1.1)입니다.
 
+서울 배경은 `pixel/bg_seoul_*`에 있습니다. 이름 끝에 `@3x`가 붙은 파일은 보기 좋게 세 배로 키운 것입니다.
+
+| 묶음 | 파일 |
+| --- | --- |
+| 어두운 밤 | `01_palace` 궁궐 지붕, `02_hillside` 성곽길 언덕 동네, `03_river` 한강 다리 |
+| 꺼지지 않는 밤 | `04_tents` 포장마차 골목, `05_avenue` 대로 위 육교 |
+| 새벽 | `06_rooftop_dawn` 해 뜨는 옥상, `07_river_dawn` 해 뜨는 한강 |
+
 도트 변환에는 Claude Code용 오픈소스 도트 스킬 [Codixel](https://github.com/mankidev/codixel)(MIT)의 코어를 씁니다. 도트 변환과 캐릭터 그리기는 Node.js 말고는 설치할 것이 없습니다.

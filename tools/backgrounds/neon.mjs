@@ -1,5 +1,6 @@
 // 5장 〈뚝딱 거리〉. 한탕을 약속하는 간판이 가득한 도심. 비 온 뒤 젖은 바닥에 네온이 비칩니다.
 import { Canvas, HEIGHT, P, WIDTH, drawNubi, drawPerson, mix } from "./kit.mjs";
+import { RIM, sign } from "./parts.mjs";
 
 const GROUND = 300;
 const PINK = "#ff4f9a";
@@ -7,7 +8,6 @@ const CYAN = "#4fe6e0";
 const GOLD = "#ffc94a";
 const RED = "#ff4a4f";
 const VIOLET = "#a878ff";
-const RIM = "#8fe3dc";
 
 function skyline(c) {
   c.sky(0, 300, ["#0b0a1a", "#1a1236", "#38205a", "#65307a", "#8f4488"], 14);
@@ -26,18 +26,6 @@ function skyline(c) {
     x += w + c.int(-3, 7);
   }
   c.haze("#8a4690", (y) => (y > 40 ? P.clamp((y - 40) / 260) * 0.5 : 0));
-}
-
-function sign(c, x, y, text, color, { size = 9, down = false, board = "#120d20", solid = false } = {}) {
-  const w = down ? size + 7 : c.textWidth(text, size) + 11;
-  const h = down ? [...text].length * (size + 2) + 6 : size + 9;
-  c.rect(x, y, w, h, solid ? mix(color, "#1a0f28", 0.18) : board);
-  c.frame(x, y, w, h, solid ? mix(color, "#ffffff", 0.45) : color);
-  c.glow(x + w / 2, y + h / 2, w * 0.75 + 12, h * 0.75 + 12, color, 0.4);
-  const ink = solid ? "#fff8ec" : mix(color, "#ffffff", 0.5);
-  if (down) c.textDown(text, x + 4, y + 4, size, ink, 2);
-  else if (size >= 11) c.boldText(text, x + 5, y + 4, size, ink);
-  else c.text(text, x + 6, y + 4, size, ink);
 }
 
 function building(c, x, top, w, body, { lit = 0.4 } = {}) {

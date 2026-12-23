@@ -8,11 +8,16 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { P } from "./backgrounds/kit.mjs";
 import neon from "./backgrounds/neon.mjs";
-import rooftop from "./backgrounds/rooftop.mjs";
+import palace from "./backgrounds/palace.mjs";
+import hillside from "./backgrounds/hillside.mjs";
+import { riverDawn, riverNight } from "./backgrounds/river.mjs";
+import avenue from "./backgrounds/avenue.mjs";
+import tents from "./backgrounds/tents.mjs";
+import { rooftopDawn, rooftopNight } from "./backgrounds/rooftop.mjs";
 import { marketAfter, marketBefore } from "./backgrounds/market.mjs";
 
 const outDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "pixel");
-const scenes = [rooftop, marketBefore, marketAfter, neon];
+const scenes = [rooftopNight, marketBefore, marketAfter, neon, palace, hillside, riverNight, tents, avenue, rooftopDawn, riverDawn];
 const requested = process.argv.slice(2);
 const unknown = requested.filter((name) => !scenes.some((scene) => scene.name === name));
 if (unknown.length) throw new Error(`없는 장면입니다: ${unknown.join(", ")}`);

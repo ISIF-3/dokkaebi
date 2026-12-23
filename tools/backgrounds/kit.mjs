@@ -46,6 +46,15 @@ function glyph(font, char) {
   return font.glyphs.get(char);
 }
 
+// 밝기를 색 띠로 바꿉니다. keep만큼 원래 색을 남깁니다.
+export function gradeWith(colors, keep = 0.25, gain = 1) {
+  const stops = colors.map(rgb);
+  return (color) => {
+    const light = P.clamp(((color[0] * 0.3 + color[1] * 0.5 + color[2] * 0.2) / 255) * gain);
+    return P.mix(P.ramp(stops, light), color, keep);
+  };
+}
+
 export class Canvas {
   constructor(seed = 1) {
     this.data = new Float32Array(WIDTH * HEIGHT * 3);
@@ -129,6 +138,18 @@ export class Canvas {
     for (let y = 0; y < HEIGHT; y++) {
       const a = alphaAt(y);
       if (a > 0) for (let x = 0; x < WIDTH; x++) this.dot(x, y, color, a);
+    }
+  }
+  // draw가 새로 칠한 도트에만 grade를 적용합니다. 같은 장소를 다른 시간대의 색으로 바꿀 때 씁니다.
+  layer(draw, grade) {
+    const before = this.data.slice();
+    draw();
+    if (!grade) return;
+    for (let i = 0; i < this.data.length; i += 3) {
+      if ([0, 1, 2].every((k) => this.data[i + k] === before[i + k])) continue;
+      const n = i / 3;
+      const color = grade([this.data[i], this.data[i + 1], this.data[i + 2]], n % WIDTH, Math.floor(n / WIDTH));
+      for (let k = 0; k < 3; k++) this.data[i + k] = color[k];
     }
   }
   textWidth(text, size) {
