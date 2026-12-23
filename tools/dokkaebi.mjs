@@ -1,7 +1,7 @@
 // 누비를 뺀 도깨비들을 그려 pixel에 저장합니다. 이름 끝의 @숫자x는 보기 좋게 키운 그림입니다.
 //
 //   npm run dokkaebi               모두
-//   npm run dokkaebi -- dk_good    지정한 그림만
+//   npm run dokkaebi -- dk_good_v2    지정한 그림만
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import P from "./codixel/pixel.cjs";

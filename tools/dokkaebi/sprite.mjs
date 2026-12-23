@@ -5,6 +5,26 @@ const key = (x, y) => `${x},${y}`;
 // 먹물은 빛을 받지 않습니다.
 export const INK = "#0a0914";
 
+// 점들을 부드럽게 이은 곡선. 자리마다 위치와 나아가는 방향을 돌려줍니다.
+export function curve(points, count) {
+  const at = (t) => {
+    const k = Math.min(points.length - 2, Math.floor(t));
+    const u = t - k;
+    return [0, 1].map((a) => {
+      const [p0, p1, p2, p3] = [k - 1, k, k + 1, k + 2].map((n) => points[P.clamp(n, 0, points.length - 1)][a]);
+      return 0.5 * (2 * p1 + (p2 - p0) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (3 * p1 - p0 - 3 * p2 + p3) * u ** 3);
+    });
+  };
+  return Array.from({ length: count + 1 }, (_, i) => {
+    const t = (i / count) * (points.length - 1);
+    const [x, y] = at(t);
+    const [ax, ay] = at(Math.max(0, t - 0.05));
+    const [bx, by] = at(Math.min(points.length - 1, t + 0.05));
+    const length = Math.hypot(bx - ax, by - ay) || 1;
+    return { x, y, dx: (bx - ax) / length, dy: (by - ay) / length };
+  });
+}
+
 export class Sprite {
   constructor() {
     this.dots = new Map();
@@ -40,20 +60,12 @@ export class Sprite {
   // 점을 부드럽게 이은 굵은 선. 굵기는 시작과 끝을 따로 정합니다.
   stroke(points, from, to, color) {
     const steps = 24 * (points.length - 1);
-    for (let i = 0; i <= steps; i++) {
-      const t = (i / steps) * (points.length - 1);
-      const k = Math.min(points.length - 2, Math.floor(t));
-      const u = t - k;
-      const at = (n) => points[P.clamp(n, 0, points.length - 1)];
-      const [x, y] = [0, 1].map((a) => {
-        const [p0, p1, p2, p3] = [k - 1, k, k + 1, k + 2].map((n) => at(n)[a]);
-        return 0.5 * (2 * p1 + (p2 - p0) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (3 * p1 - p0 - 3 * p2 + p3) * u ** 3);
-      });
+    curve(points, steps).forEach(({ x, y }, i) => {
       const size = Math.max(1, Math.round(from + (to - from) * (i / steps)));
       const half = Math.floor(size / 2);
       for (let b = 0; b < size; b++)
         for (let a = 0; a < size; a++) if (size < 4 || Math.hypot(a - (size - 1) / 2, b - (size - 1) / 2) <= size / 2) this.dot(Math.round(x) - half + a, Math.round(y) - half + b, color);
-    }
+    });
   }
   // 한 덩어리를 그리고 세 단계로 명암을 넣습니다. 빛은 오른쪽 위에서 옵니다.
   part(color, draw, { side = 3, foot = 1, dark = 0.42, light = 0.16, ink = "#0b0a1c" } = {}) {
@@ -108,14 +120,8 @@ export class Sprite {
   }
 }
 
-// 도깨비불. 착한 도깨비는 주황, 나쁜 도깨비는 푸른 불입니다.
-export function flame(s, x, y, kind) {
-  const [outer, inner, core] = kind === "good" ? ["#ff8a2e", "#ffc65a", "#fff4c8"] : ["#2f7fe0", "#6cc3f5", "#e0f6ff"];
-  s.disc(x, y, 2, 2, outer);
-  s.rect(x - 1, y - 4, 2, 2, outer);
-  s.dot(x, y - 5, outer);
-  s.dot(x + 1, y - 7, outer);
-  s.disc(x, y, 1, 1, inner);
-  s.dot(x, y + 1, core);
-  s.glow(x, y, 18, 18, outer, 0.55);
-}
+// 도구 안에 깃든 도깨비불. 착한 도깨비는 주황, 나쁜 도깨비는 푸른 불입니다.
+export const FIRE = {
+  good: { outer: "#ff8a2e", inner: "#ffc65a", core: "#fff4c8" },
+  bad: { outer: "#2f7fe0", inner: "#6cc3f5", core: "#e0f6ff" },
+};

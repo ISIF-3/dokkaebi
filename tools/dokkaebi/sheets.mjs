@@ -18,36 +18,37 @@ function label(c, x, y, { name, from }, color) {
 }
 
 function goodSheet() {
-  const c = new Canvas(3, 384, 150);
-  const ground = 104;
+  const c = new Canvas(3, 400, 160);
+  const ground = 114;
   stage(c, ground, ["#1c1634", "#3a2748", "#6e4452"], "#33202e", "#ffcf8a");
-  for (const x of [50, 145, 240, 335]) c.glow(x, ground - 24, 56, 60, "#ff9a4a", 0.32);
-  drawNubi(c, "정면", 36, ground, { night: false });
-  good.forEach((d, i) => d.draw().stamp(c, 145 + i * 95, ground));
-  [NUBI, ...good].forEach((d, i) => label(c, 50 + i * 95, ground + 9, d, "#ffe0b0"));
+  const spots = [48, 143, 248, 344];
+  for (const x of spots) c.glow(x, ground - 24, 56, 60, "#ff9a4a", 0.32);
+  drawNubi(c, "정면", 34, ground, { night: false });
+  good.forEach((d, i) => d.draw().stamp(c, [140, 250, 336][i], ground));
+  [NUBI, ...good].forEach((d, i) => label(c, spots[i], ground + 9, d, "#ffe0b0"));
   return c.toBuffer();
 }
 
 function badSheet() {
-  const c = new Canvas(5, 480, 176);
-  const ground = 130;
+  const c = new Canvas(5, 480, 190);
+  const ground = 144;
   stage(c, ground, ["#10142e", "#24376a", "#4a6ea4"], "#141a34", "#7fb8e8");
   const spots = [62, 176, 300, 418];
   for (const x of spots) c.glow(x, ground - 40, 60, 74, "#5a8cd0", 0.3);
   bad.forEach((d, i) => {
-    d.draw().stamp(c, spots[i], ground);
+    d.draw().stamp(c, [58, 184, 300, 414][i], ground);
     label(c, spots[i], ground + 9, d, "#cfe6ff");
   });
   return c.toBuffer();
 }
 
 function bossSheet() {
-  const c = new Canvas(9, 320, 210);
-  const ground = 172;
+  const c = new Canvas(9, 320, 230);
+  const ground = 192;
   stage(c, ground, ["#0c0e22", "#1f3060", "#4a70a8"], "#0e1228", "#7fb8e8");
-  c.glow(166, 78, 120, 104, "#5a8cd0", 0.4);
+  c.glow(160, 100, 130, 116, "#5a8cd0", 0.4);
   // 대감 곁을 맴도는 거짓 고발장
-  for (const [x, y, tilt] of [[52, 58, 1], [84, 112, -1], [262, 40, -1], [286, 104, 1], [30, 128, 1]])
+  for (const [x, y, tilt] of [[88, 72, 1], [40, 44, -1], [226, 62, -1], [274, 96, 1], [28, 118, 1]])
     for (let i = 0; i < 22; i++) {
       const dx = Math.round((i * tilt) / 4 + Math.sin(i * 0.4) * 1.5);
       c.rect(x + dx, y + i, 11, 1, i === 0 || i === 21 ? "#8fa4c4" : "#c4d0dc");
@@ -57,7 +58,7 @@ function bossSheet() {
       }
     }
   boss.draw().stamp(c, 160, ground);
-  drawNubi(c, "정면", 252, ground);
+  drawNubi(c, "정면", 262, ground);
   label(c, 160, ground + 9, boss, "#cfe6ff");
   return c.toBuffer();
 }
@@ -78,25 +79,25 @@ function encounter() {
     const ground = 312;
     c.glow(508, 210, 130, 130, "#5a8cd0", 0.34);
     c.glow(300, 280, 200, 60, "#5a8cd0", 0.26);
-    boss.draw().stamp(c, 540, ground, -1);
-    bad.forEach((d, i) => d.draw().stamp(c, [206, 286, 456, 372][i], ground, -1));
-    drawNubi(c, "옆모습", 122, ground);
+    boss.draw().stamp(c, 584, ground, -1);
+    bad.forEach((d, i) => d.draw().stamp(c, [190, 292, 490, 394][i], ground, -1));
+    drawNubi(c, "옆모습", 108, ground);
   });
 }
 
 function dawnTogether() {
   return onBackground(rooftopDawn, (c) => {
     const ground = 300;
-    [[good[0], 214], [good[1], 270], [good[2], 326]].forEach(([d, x]) => d.draw().stamp(c, x, ground));
+    [[good[0], 158], [good[1], 243], [good[2], 306]].forEach(([d, x]) => d.draw().stamp(c, x, ground));
     drawNubi(c, "옆모습", 384, ground, { night: false });
   });
 }
 
 export const sheets = [
-  { name: "dk_good", scale: 5, draw: goodSheet },
-  { name: "dk_bad", scale: 4, draw: badSheet },
-  { name: "dk_boss", scale: 6, draw: bossSheet },
-  { name: "dk_scene_river", scale: 3, draw: encounter },
-  { name: "dk_scene_dawn", scale: 3, draw: dawnTogether },
+  { name: "dk_good_v2", scale: 5, draw: goodSheet },
+  { name: "dk_bad_v2", scale: 4, draw: badSheet },
+  { name: "dk_boss_v2", scale: 6, draw: bossSheet },
+  { name: "dk_scene_river_v2", scale: 3, draw: encounter },
+  { name: "dk_scene_dawn_v2", scale: 3, draw: dawnTogether },
 ];
-export const sprites = [...good, ...bad, boss].map((d) => ({ name: `dk_${d.id}`, scale: 8, draw: () => d.draw().toBuffer() }));
+export const sprites = [...good, ...bad, boss].map((d) => ({ name: `dk_${d.id}_v2`, scale: 8, draw: () => d.draw().toBuffer() }));
