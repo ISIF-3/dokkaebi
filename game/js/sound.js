@@ -68,6 +68,8 @@ const Sound = {
       catch: () => this.tone(1200, 1800, 0.07, { type: "sine", volume: 0.14 }),
       stitch: () => [0, 1, 2, 3, 4].forEach((i) => this.tone(620 + i * 90, 700 + i * 90, 0.05, { delay: i * 0.045, volume: 0.1 })),
       puff: () => { this.noise(0.25, { volume: 0.3, low: 1000 }); this.tone(200, 420, 0.18, { type: "sine", volume: 0.25 }); },
+      airjump: () => { this.tone(420, 880, 0.15); this.noise(0.1, { volume: 0.12, low: 1400 }); },
+      flurry: () => { this.tone(1500 + Math.random() * 500, 800, 0.045, { type: "square", volume: 0.03 }); this.noise(0.04, { volume: 0.1, low: 5200 }); },
       thread: () => this.tone(900, 1600, 0.16, { volume: 0.14 }),
       shield: () => this.tone(330, 440, 0.25, { type: "sine", volume: 0.25 }),
       block: () => this.tone(300, 180, 0.16, { type: "sine", volume: 0.3 }),

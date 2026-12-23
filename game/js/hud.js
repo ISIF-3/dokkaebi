@@ -98,7 +98,7 @@ const Hud = {
 
   legend(y) {
     const groups = [
-      [["←", "→"], "이동"], [["Space"], "점프 · 활강"], [["Shift"], "구르기"], [["↑"], "대화 · 꿰매기"],
+      [["←", "→"], "이동"], [["Space"], "점프 두 번 · 활강"], [["Shift"], "구르기"], [["↑"], "대화 · 꿰매기"],
       [["Q", "W", "E", "R"], "스킬"], [["1", "2", "3", "4"], "아이템"], [["P"], "멈춤"], [["M"], "소리"],
     ];
     const wide = (keys, text) => keys.reduce((sum, k) => sum + Math.max(15, View.width(k, 9) + 9) + 2, 0) + 4 + View.width(text, 11);

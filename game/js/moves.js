@@ -40,6 +40,14 @@ const Walk = {
       a1: -0.2 - up * 0.6 + down * 0.1, a2: -0.3 - up * 0.8 + down * 0.1, b1: 0.4 - up * 0.6, b2: 1.4 - up * 1.4 - down * 0.9, b3: 2.2 - up * 1.8 - down * 1.5,
     };
   },
+  // 이단 점프. 몸을 반쯤 말고 앞으로 한 바퀴 돕니다. t는 0에서 1까지입니다.
+  flip(t) {
+    const tuck = Math.sin(Math.PI * Math.min(1, t * 1.15)) ** 0.7;
+    return {
+      hx: -1.5 * tuck, hy: -8.5, lean: 0.2 + 0.75 * tuck, nod: 0.3 * tuck, curl: 0.62 * tuck, spin: Math.PI * 2 * (1 - (1 - t) ** 1.7),
+      fx: 3.5, fy: -5 + tuck, bx: -3, by: -3.5 - tuck * 0.5, hfx: 3, hfy: 3 - (1 - tuck) * 5, hbx: -1, hby: 3, a1: -0.9, a2: -1.5, b1: -0.5, b2: -1, b3: -1.5,
+    };
+  },
   glide(t) {
     const flap = Math.sin(t * 11) * 0.22;
     const swing = Math.sin(t * 3.2);
@@ -74,6 +82,32 @@ const Moves = {
       [0.15, { na: -1.15, hfx: 5, hfy: -5, hbx: -5, hby: 3, lean: -0.12, hx: 2, hy: -8.6, fx: 6, bx: -4, nod: -0.25, a1: 0.5, a2: 0.8, b1: 0.8 }],
       [0.24, { na: -1.5, hfx: 4 }],
       [0.34, { na: -1.6, hfx: 2, hfy: -4, lean: 0, hx: 0, hy: -7 }],
+    ],
+  },
+  // Q를 꾹 누르고 있는 동안 제자리에서 몰아 찌릅니다. 떼거나 most초가 지나면 pierce로 마무리합니다.
+  flurry: {
+    time: 9, cancel: 0, legs: true, still: true, beat: 0.085, most: 2.4, power: 0.45, push: 14, box: [30, 0, 58, 32], sound: null,
+    pose(t) {
+      const n = Math.floor(t / this.beat);
+      const u = t / this.beat - n;
+      // 짧게 당겼다가 쭉 뻗습니다. 높이와 각도는 찌를 때마다 다릅니다.
+      const out = u < 0.45 ? Math.sin((u / 0.45) * Math.PI * 0.5) : Math.cos(((u - 0.45) / 0.55) * Math.PI * 0.5);
+      const angle = this.angles[n % this.angles.length];
+      return {
+        hold: 1, na: angle, hfx: lerp(-3, 7.5, out), hfy: 0.5 + angle * 8, hbx: -4 - out, hby: 1.5, lean: 0.24 + out * 0.12, nod: -0.16,
+        hx: 0.5 + out * 1.6, hy: -5.8 + out * 0.3, fx: 7, fy: 0, bx: -6, by: 0, a1: -0.8 + out * 0.2, a2: -1.2, b1: -0.4 + out * 0.2, b2: -0.9, b3: -1.4,
+      };
+    },
+    angles: [-0.2, 0.12, -0.04, 0.24, -0.3, 0.04, 0.18, -0.12],
+  },
+  pierce: {
+    time: 0.46, cancel: 0.26, legs: true, still: true, hit: [0.1, 0.19], power: 2, push: 240, lift: 90, box: [36, 0, 74, 30], sound: "smash", swish: [9, 9], shake: 4,
+    frames: [
+      [0, { hold: 1, na: 0, hfx: -4, hfy: 0, hbx: 5, hby: 1, lean: -0.24, hx: -3, hy: -6, fx: 4, bx: -6, nod: 0.05, a1: -0.4 }],
+      [0.09, { hfx: -5.5, lean: -0.32, hx: -4, hy: -5.4 }],
+      [0.14, { hfx: 8, hfy: 0.5, hbx: -6, hby: 1, lean: 0.58, hx: 4.5, hy: -5.2, fx: 10, bx: -7, nod: -0.4, ...swept }],
+      [0.3, { lean: 0.52 }],
+      [0.46, { na: 0.5, hfx: 3, hfy: 3, hbx: -2, hby: 4, lean: 0.12, hx: 1, hy: -7, fx: 4, bx: -2, nod: 0 }],
     ],
   },
   smash: {
@@ -214,12 +248,14 @@ const LEGS = new Set(["hx", "hy", "fx", "fy", "bx", "by", "tall"]);
 
 // 앞 그림에 적힌 숫자는 다음 그림에서 바꾸기 전까지 이어집니다.
 for (const move of Object.values(Moves)) {
+  if (move.pose) continue;
   let last = {};
   for (const frame of move.frames) frame[1] = last = { ...last, ...frame[1] };
   const first = move.frames[0][1];
   for (const key in last) if (!(key in first)) for (const frame of move.frames) frame[1][key] ??= first[key] ?? REST[key];
 }
 function moveAt(move, t) {
+  if (move.pose) return move.pose(t);
   const { frames } = move;
   let i = 0;
   while (i + 1 < frames.length && t >= frames[i + 1][0]) i++;

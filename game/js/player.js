@@ -7,6 +7,9 @@ const TUNE = {
   airGrip: 820,
   stride: 40, // 두 걸음에 나아가는 거리
   jump: 335,
+  airJump: 305, // 이단 점프
+  flipTime: 0.38,
+  holdTime: 0.2, // Q를 이만큼 누르고 있으면 몰아 찌르기
   gravity: 930,
   fallMax: 430,
   glideMax: 46,
@@ -24,9 +27,9 @@ const LOW = 14;
 class Nubi {
   constructor(x, y) {
     Object.assign(this, { x, y, w: 14, h: STAND, vx: 0, vy: 0, face: 1, hearts: TUNE.hearts, warmth: 0 });
-    Object.assign(this, { onGround: true, coyote: 0, wantJump: 0, roll: 0, rollWait: 0, airRoll: true, gliding: false, floated: false, risen: false });
+    Object.assign(this, { onGround: true, coyote: 0, wantJump: 0, roll: 0, rollWait: 0, airRoll: true, gliding: false, floated: false, risen: false, airJump: true, flip: 0 });
     Object.assign(this, { safe: 0, hurt: 0, shield: 0, time: 0, drop: 0, move: null, moveTime: 0, moveCount: 0, hits: new Set(), want: null, combo: null, comboTime: 0 });
-    Object.assign(this, { needleAway: false, learned: false, phase: 0, rollSpin: 0, squash: 0, squashSpeed: 0, steer: 0, ghosts: [], idleTime: 0 });
+    Object.assign(this, { needleAway: false, learned: false, phase: 0, rollSpin: 0, squash: 0, squashSpeed: 0, steer: 0, ghosts: [], idleTime: 0, held: 0, thrusts: [] });
     this.wait = { w: 0, trap: 0, rain: 0, e: 0, decoy: 0 };
     this.items = [1, 1, 1, 0];
     this.solid = { x, y };
@@ -47,7 +50,7 @@ class Nubi {
 
   update(dt, game) {
     const key = game.input;
-    for (const name of ["coyote", "wantJump", "rollWait", "safe", "hurt", "shield", "drop", "comboTime"]) this[name] = Math.max(0, this[name] - dt);
+    for (const name of ["coyote", "wantJump", "rollWait", "safe", "hurt", "shield", "drop", "comboTime", "flip"]) this[name] = Math.max(0, this[name] - dt);
     for (const name in this.wait) this.wait[name] = Math.max(0, this.wait[name] - dt);
     const move = (key.down.right ? 1 : 0) - (key.down.left ? 1 : 0);
     this.steer = move;
@@ -91,6 +94,20 @@ class Nubi {
       this.wantJump = this.coyote = 0;
       this.onGround = false;
     }
+    if (this.wantJump > 0 && this.canAirJump(game)) {
+      // 솜을 한 뭉치 밟고 한 번 더 뛰어오릅니다.
+      this.vy = -TUNE.airJump;
+      this.wantJump = this.roll = 0;
+      this.airJump = false;
+      this.flip = TUNE.flipTime;
+      if (move) {
+        this.face = move;
+        this.vx = move * Math.max(TUNE.run * 0.9, Math.abs(this.vx));
+      }
+      this.stopMove();
+      Sound.play("airjump");
+      game.hop(this.x, this.y);
+    }
     if (this.vy < -120 && !key.down.jump && !Moves[this.move]?.hop) this.vy += 1500 * dt;
 
     this.gliding = !this.onGround && this.vy > 0 && Boolean(key.down.jump) && !this.rolling && this.hurt <= 0 && (!this.move || !Moves[this.move].legs);
@@ -105,12 +122,21 @@ class Nubi {
       this.coyote = 0.1;
       this.airRoll = true;
       this.floated = this.risen = false;
+      this.airJump = true;
+      this.flip = 0;
       if (!wasGround) this.land(fallSpeed, game);
       if (game.world.safeSpot(this)) this.solid = { x: this.x, y: this.y };
     }
     if (this.y > H + 60) this.fell(game);
   }
 
+  canAirJump(game) {
+    const act = Moves[this.move];
+    if (this.onGround || this.coyote > 0 || !this.airJump || this.hurt > 0 || this.move === "plunge" || (act && this.moveTime < act.cancel)) return false;
+    if (this.rolling && !game.world.free(this.x, this.y, this.w, STAND)) return false;
+    // 땅에 닿기 직전에 누른 점프는 아껴 두었다가 땅에서 뜁니다.
+    return !(this.vy > 0 && game.world.near(this, 9));
+  }
   land(speed, game) {
     this.squashSpeed = -Math.min(5.2, 1 + speed / 90);
     Sound.play("land");
@@ -139,7 +165,14 @@ class Nubi {
   // 조금 일찍 누른 기술도 잊지 않고, 이어질 수 있는 순간에 냅니다.
   listen(key, dt, game) {
     for (const name of ["q", "w", "e", "r"]) if (key.hit(name)) this.want = { name, up: Boolean(key.down.up), down: Boolean(key.down.down), time: 0.24 };
-    if (!this.want && key.down.q && this.onGround && !key.down.up && !key.down.down) this.want = { name: "q", time: 0.02 };
+    this.held = key.down.q ? this.held + dt : 0;
+    if (key.hit("q")) this.held = 0;
+    if (!this.want && key.down.q && this.onGround && !this.needleAway) {
+      const act = Moves[this.move];
+      // 베던 중에 계속 누르고 있으면 그 자리에서 몰아 찌릅니다.
+      if (act?.next && this.held >= TUNE.holdTime && this.moveTime >= act.chain) this.act("flurry", game);
+      else if (!this.move && !this.rolling && this.hurt <= 0 && !key.down.up && !key.down.down) this.want = { name: "q", time: 0.02 };
+    }
     if (!this.want) return;
     const { name, up, down } = this.want;
     if (this.hurt <= 0 && this[`use_${name}`](up, down, game)) this.want = null;
@@ -244,6 +277,24 @@ class Nubi {
       this.vx *= 0.86;
       this.vy = this.moveTime < 0.12 ? -30 : 540;
     }
+    if (name === "flurry") {
+      if (this.steer) this.face = this.steer;
+      const beat = Math.floor(this.moveTime / move.beat);
+      if (beat !== Math.floor(before / move.beat) || before === 0) {
+        const angle = move.angles[beat % move.angles.length];
+        this.hits.clear();
+        this.thrusts.push({ angle, face: this.face, y: -11 + angle * 9, life: 0.17 });
+        // 손보다 빠른 바늘 끝이 여러 갈래로 보입니다.
+        for (const side of [-1, 1]) {
+          const other = angle * 0.5 + side * (0.12 + Math.random() * 0.2);
+          this.thrusts.push({ angle: other, face: this.face, y: -11 + other * 12, life: 0.09 + Math.random() * 0.05 });
+        }
+        this.strike(move, game);
+        Sound.play("flurry");
+      }
+      if (!game.input.down.q || this.moveTime > move.most || !this.onGround) return this.act("pierce", game);
+    }
+    if (name === "pierce" && passed(move.hit[0])) this.thrusts.push({ angle: 0, face: this.face, y: -11, life: 0.22, big: true });
     if (move.shake && passed(move.hit[0])) {
       View.shake = move.shake;
       if (this.onGround) game.dust(this.x + this.face * 28, this.y, 8);
@@ -286,9 +337,10 @@ class Nubi {
       if (this.hits.has(foe) || !touching(box, foe.body())) continue;
       this.hits.add(foe);
       const side = bx ? this.face : Math.sign(foe.x - this.x) || this.face;
-      if (!foe.damage(move.power, side, game, { push: move.push, lift: move.lift })) continue;
-      this.warm(4 + move.power * 2);
+      if (!foe.damage(move.power, side, game, { push: move.push, lift: move.lift, light: move.power < 1 })) continue;
+      this.warm(move.power < 1 ? 1.5 : 4 + move.power * 2);
       const at = { x: clamp(foe.x, box.x - w / 2, box.x + w / 2), y: clamp(foe.y - foe.h / 2, box.y - h, box.y) };
+      if (move.power < 1) at.y = this.y - 12 + (Math.random() - 0.5) * 16;
       game.spark(at.x, at.y, move.power);
       if (move.power > 1) game.hold = Math.max(game.hold, 0.08);
       // 공중에서 맞히면 잠깐 더 떠 있습니다.
@@ -382,6 +434,7 @@ class Nubi {
     else if (game.mode === "clear") [id, pose, ease] = ["cheer", Walk.cheer(this.time), 0.1];
     else if (this.hurt > 0) [id, pose, ease] = ["hurt", Walk.hurt(), 0.03];
     else if (this.rolling) [id, pose, ease] = ["roll", Walk.roll(this.rollSpin), 0.035];
+    else if (this.flip > 0) [id, pose, ease] = ["flip", Walk.flip(1 - this.flip / TUNE.flipTime), 0.04];
     else if (this.gliding) [id, pose, ease] = ["glide", Walk.glide(this.time), 0.08];
     else if (!this.onGround) [id, pose, ease] = ["air", Walk.air(clamp(this.vy / 260, -1, 1)), 0.05];
     else if (braking) [id, pose, ease] = ["skid", Walk.skid(), 0.05];
@@ -423,6 +476,8 @@ class Nubi {
     this.rig.sway(this.x, this.y, dt, -6);
     this.rig.mark(Boolean(move?.swish) && this.moveTime >= move.swish[0] && this.moveTime <= move.swish[1], this.x, this.y);
 
+    for (const thrust of this.thrusts) thrust.life -= dt;
+    this.thrusts = this.thrusts.filter((thrust) => thrust.life > 0);
     for (const ghost of this.ghosts) ghost.life -= dt;
     this.ghosts = this.ghosts.filter((ghost) => ghost.life > 0);
     const fast = this.rolling || (this.move === "lunge" && this.moveTime < 0.2) || (this.move === "plunge" && this.moveTime > 0.12);
@@ -449,6 +504,16 @@ class Nubi {
     g.globalAlpha = blink;
     g.drawImage(this.rig.canvas, x - RIG.ox, y - RIG.oy);
     g.globalAlpha = 1;
+    // 찌른 자리에 남는 빛줄기. 가운데가 굵고 양 끝이 가늡니다.
+    for (const { angle, face, y: high, life, big } of this.thrusts) {
+      const t = 1 - life / (big ? 0.22 : 0.17);
+      const [from, to] = big ? [14 + t * 26, 74] : [14 + t * 22, 50 + t * 8];
+      const at = (n, side = 0) => [x + face * n * Math.cos(angle), y + high + n * Math.sin(angle) * 0.8 + side];
+      const inner = lerp(from, to, 0.25);
+      const outer = lerp(from, to, 0.85);
+      View.line(...at(from), ...at(to), "#ffffff", 1 - t * 0.7);
+      for (const side of big ? [-2, -1, 1, 2] : [1]) View.line(...at(inner + Math.abs(side) * 4, side), ...at(outer - Math.abs(side) * 5, side), Math.abs(side) > 1 ? "#6cb8e8" : "#a8e4f4", 0.9 - t * 0.8);
+    }
     if (this.shield > 0) {
       const fade = this.shield < 1 && Math.floor(this.shield * 10) % 2 ? 0.25 : 0.85;
       const far = Math.min(1, (4 - this.shield) * 5);

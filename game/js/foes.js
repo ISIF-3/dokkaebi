@@ -66,14 +66,14 @@ class Foe {
     this.bound = seconds;
   }
   // push는 밀려나는 쪽(-1, 0, 1)이고, 얼마나 밀리고 떠오르는지는 기술마다 다릅니다.
-  damage(amount, side, game, { push = 120, lift = 0 } = {}) {
+  damage(amount, side, game, { push = 120, lift = 0, light = false } = {}) {
     if (this.gone || this.hp <= 0) return false;
     this.hp -= amount;
-    this.flash = 1;
-    this.squashSpeed = -4.5;
+    this.flash = light ? 0.6 : 1;
+    this.squashSpeed = light ? -2 : -4.5;
     if (!this.boss) this.knock(side * push, lift);
-    game.hold = Math.max(game.hold, 0.045);
-    game.inkSplash(this.x, this.y - this.h / 2, 7, side);
+    game.hold = Math.max(game.hold, light ? 0.012 : 0.045);
+    game.inkSplash(this.x, this.y - this.h / 2, light ? 2 : 7, side);
     Sound.play("hit");
     if (this.hp <= 0) this.beaten(game);
     return true;

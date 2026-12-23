@@ -48,6 +48,11 @@ class World {
   standing(x, y) {
     return this.boxes().some((b) => x > b.x && x < b.x + b.w && Math.abs(b.y - y) < 3) || this.planks.some((p) => x > p.x && x < p.x + p.w && Math.abs(p.y - y) < 3);
   }
+  // 발밑 far 안에 디딜 곳이 있는지
+  near(it, far) {
+    const over = (b) => it.x + it.w / 2 > b.x && it.x - it.w / 2 < b.x + b.w && b.y >= it.y - 1 && b.y <= it.y + far;
+    return this.boxes().some(over) || this.planks.some(over);
+  }
   floorAhead(it) {
     const x = it.x + it.face * (it.w / 2 + 3);
     return this.boxes().some((b) => x > b.x && x < b.x + b.w && Math.abs(b.y - it.y) < 3) && this.free(x, it.y, 4, it.h - 2);

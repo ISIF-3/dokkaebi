@@ -197,6 +197,11 @@ class Game {
     View.shake = 6;
     Sound.play("smash");
   }
+  // 이단 점프로 밟은 솜이 발밑에서 퍼집니다.
+  hop(x, y) {
+    this.sparks.push({ ring: 20, x, y: y + 1, life: 0.26, full: 0.26, color: "#fff6ea" });
+    for (let i = -3; i <= 3; i++) this.bit(x + i * 3, y, i * 26, 40 + Math.random() * 40, 0.4, i % 2 ? "#fff6ea" : "#d8c8cc", 3, -60);
+  }
   // 맞은 자리에 튀는 네 갈래 불꽃
   spark(x, y, power) {
     this.sparks.push({ star: 7 + power * 5, x, y, turn: Math.random() * 0.8, life: 0.16, full: 0.16 });
