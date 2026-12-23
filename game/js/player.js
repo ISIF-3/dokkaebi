@@ -18,7 +18,7 @@ const TUNE = {
   rollWait: 0.4,
   hearts: 5,
   reach: 185, // 던진 바늘이 닿는 거리
-  waits: { w: 1.4, trap: 6, rain: 8, e: 8, decoy: 12 },
+  waits: { w: 1.4, trap: 6, rain: 8, e: 8, decoy: 12, weight: 9 },
 };
 
 const STAND = 26;
@@ -29,8 +29,9 @@ class Nubi {
     Object.assign(this, { x, y, w: 14, h: STAND, vx: 0, vy: 0, face: 1, hearts: TUNE.hearts, warmth: 0 });
     Object.assign(this, { onGround: true, coyote: 0, wantJump: 0, roll: 0, rollWait: 0, airRoll: true, gliding: false, floated: false, risen: false, airJump: true, flip: 0 });
     Object.assign(this, { safe: 0, hurt: 0, shield: 0, time: 0, drop: 0, move: null, moveTime: 0, moveCount: 0, hits: new Set(), want: null, combo: null, comboTime: 0 });
-    Object.assign(this, { needleAway: false, learned: false, phase: 0, rollSpin: 0, squash: 0, squashSpeed: 0, steer: 0, ghosts: [], idleTime: 0, held: 0, thrusts: [] });
-    this.wait = { w: 0, trap: 0, rain: 0, e: 0, decoy: 0 };
+    Object.assign(this, { needleAway: false, learned: {}, phase: 0, rollSpin: 0, squash: 0, squashSpeed: 0, steer: 0, ghosts: [], idleTime: 0, held: 0, thrusts: [] });
+    this.wait = { w: 0, trap: 0, rain: 0, e: 0, decoy: 0, weight: 0 };
+    this.full = TUNE.hearts;
     this.items = [1, 1, 1, 0];
     this.solid = { x, y };
     this.rig = new Rig();
@@ -201,13 +202,18 @@ class Nubi {
   }
   use_w(up, down, game) {
     if (this.needleAway || !this.free()) return false;
-    const name = up && this.learned ? "rain" : down && this.onGround ? "trap" : "w";
+    const name = up && this.learned.rain ? "rain" : down && this.onGround ? "trap" : "w";
     if (this.wait[name] > 0) return false;
     this.wait[name] = TUNE.waits[name];
     return this.act(name === "w" ? "cast" : name, game);
   }
   use_e(up, down, game) {
     if (!this.free()) return false;
+    if (up && this.learned.weight) {
+      if (this.wait.weight > 0) return false;
+      this.wait.weight = TUNE.waits.weight;
+      return this.act("weight", game);
+    }
     if (down && this.onGround) {
       if (this.wait.decoy > 0) return false;
       this.wait.decoy = TUNE.waits.decoy;
@@ -322,6 +328,10 @@ class Nubi {
         game.shots.push(new Shot("key_good", this.x + this.face * (26 + i * 14), this.y - 150 - (i % 3) * 14, this.face * 40, 330, { good: true, power: 1, fall: 480, w: 14, h: 14, spin: 6, life: 1.2, wait: i * 0.04 }));
       Sound.play("key");
     }
+    if (name === "weight") {
+      game.tools.push(new Weight(this));
+      Sound.play("coin");
+    }
     if (name === "burst") {
       this.shield = 0;
       this.safe = Math.max(this.safe, 0.5);
@@ -363,8 +373,8 @@ class Nubi {
   useItem(i, game) {
     if (this.items[i] <= 0) return;
     if (i === 0) {
-      if (this.hearts >= TUNE.hearts) return game.say("솜이 이미 가득해요");
-      this.hearts = Math.min(TUNE.hearts, this.hearts + 2);
+      if (this.hearts >= this.full) return game.say("솜이 이미 가득해요");
+      this.hearts = Math.min(this.full, this.hearts + 2);
     }
     if (i === 1) game.sweep();
     if (i === 2) game.slow = 5;

@@ -85,20 +85,28 @@ export function gamtu({ head: [hx, hy] = [0, 0], loose = true } = {}) {
 }
 
 // 눈금. 거미처럼 선 저울. 접시 하나로 동전을 움켜쥐고, 다른 접시는 먹물 추로 짓누릅니다.
-function nungeum() {
+export function nungeum({ tilt = 1, sink = 0, step = 0, loose = true } = {}) {
   const s = new Sprite();
-  puddle(s, -26, 28);
+  if (loose) puddle(s, -26, 28);
   // 무쇠 다리
   for (const [knee, foot, c] of [[[-10, -22], [-14, -1], "#2c3048"], [[11, -22], [15, -1], "#2c3048"], [[-19, -26], [-27, -1], "#424a66"], [[20, -26], [28, -1], "#4e5876"]]) {
-    s.stroke([[0, -17], knee, [(knee[0] + foot[0]) / 2 + Math.sign(foot[0]) * 3, -13], foot], 4, 2, c);
-    s.rect(foot[0] - 1, -2, 4, 2, c);
+    // 걸을 때는 안쪽 다리와 바깥쪽 다리가 엇갈립니다.
+    const stride = step * (c === "#2c3048" ? 1 : -1);
+    foot[0] += stride * 5;
+    foot[1] -= Math.max(0, stride * Math.sign(foot[0])) * 4;
+    knee[1] += sink * 0.6;
+    s.stroke([[0, -17 + sink], knee, [(knee[0] + foot[0]) / 2 + Math.sign(foot[0]) * 3, -13], foot], 4, 2, c);
+    s.rect(foot[0] - 1, foot[1] - 1, 4, 2, c);
   }
+  const legs = s.dots;
+  s.dots = new Map();
+  const [left, right] = [16 * (1 - tilt), 16 * (tilt - 1)];
   // 기둥과 저울대
   s.part("#8a6a3c", (m, c) => {
     m.poly([[-3, -70], [3, -70], [5, -40], [8, -15], [-8, -15], [-5, -40]], c);
     m.disc(0, -76, 3, 3, c);
   }, { side: 2, light: 0.45 });
-  s.part("#c0903f", (m, c) => m.stroke([[-34, -84], [-18, -75], [0, -68], [18, -63], [34, -52]], 4, 4, c), { side: 0, light: 0.4 });
+  s.part("#c0903f", (m, c) => m.stroke([[-34, -68 - 16 * tilt], [-18, -68 - 7 * tilt], [0, -68], [18, -68 + 5 * tilt], [34, -68 + 16 * tilt]], 4, 4, c), { side: 0, light: 0.4 });
   s.disc(0, -68, 3, 3, "#4a3420");
   s.disc(0, -68, 1, 1, inner);
   // 눈금판. 바늘은 언제나 끝까지 넘어가 있습니다.
@@ -114,24 +122,28 @@ function nungeum() {
   s.disc(0, -38, 1, 1, core);
   crack(s, [[-7, -46], [-3, -42], [-6, -37], [-3, -32]]);
   // 접시와 쇠사슬
-  for (const [x, y, sway, len] of [[-34, -82, -3, 24], [34, -50, 3, 25]]) {
+  for (const [x, y, sway, len] of [[-34, -82 + left, -3, 24], [34, -50 + right, 3, 25]]) {
     for (const side of [-1, 0, 1])
       curve([[x, y], [x + side * 5 + sway, y + len / 2], [x + side * 10 + sway, y + len]], 20).forEach((p, i) => i % 3 && s.dot(p.x, p.y, side ? "#a8b4c8" : "#66708c"));
     s.part("#b8893c", (m, c) => m.poly([[x + sway - 14, y + len], [x + sway + 14, y + len], [x + sway + 8, y + len + 6], [x + sway - 8, y + len + 6]], c), { side: 3, light: 0.4 });
     s.rect(x + sway - 14, y + len, 29, 1, "#ffe0a0");
   }
   for (const [x, y] of [[-47, -60], [-41, -60], [-35, -60], [-29, -60], [-44, -62], [-38, -62], [-32, -62], [-41, -64], [-35, -64], [-38, -66]]) {
-    s.rect(x, y, 5, 2, "#f0b83c");
-    s.rect(x + 1, y, 3, 1, "#fff0b0");
+    s.rect(x, y + left, 5, 2, "#f0b83c");
+    s.rect(x + 1, y + left, 3, 1, "#fff0b0");
   }
   s.part("#15142a", (m, c) => {
-    m.poly([[28, -26], [31, -39], [43, -39], [46, -26]], c);
-    m.rect(34, -42, 6, 3, c);
+    m.poly([[28, -26 + right], [31, -39 + right], [43, -39 + right], [46, -26 + right]], c);
+    m.rect(34, -42 + right, 6, 3, c);
   }, { side: 2, light: 0.35 });
+  // 몸통을 다리 위에 얹습니다.
+  const body = s.dots;
+  s.dots = legs;
+  s.add({ dots: body }, 0, sink);
   s.rim(RIM, 0.7);
-  for (const [x, y, n] of [[30, -19, 8], [38, -19, 14], [43, -20, 6], [-5, -15, 7]]) drip(s, x, y, n);
-  for (const [x, y] of [[-52, -52], [-46, -46], [-50, -39]]) s.rect(x, y, 3, 2, "#f0b83c");
-  s.glow(0, -38, 24, 24, outer, 0.55);
+  for (const [x, y, n] of loose ? [[30, -19, 8], [38, -19, 14], [43, -20, 6], [-5, -15, 7]] : []) drip(s, x, y, n);
+  for (const [x, y] of !loose ? [] : [[-52, -52], [-46, -46], [-50, -39]]) s.rect(x, y, 3, 2, "#f0b83c");
+  s.glow(0, -38 + sink, 24, 24, outer, 0.55);
   return s;
 }
 
@@ -278,7 +290,7 @@ function daegam() {
 
 export const bad = [
   { id: "gamtu", name: "감투", from: "악성 댓글을 쓰던 키보드", draw: () => gamtu() },
-  { id: "nungeum", name: "눈금", from: "무게를 속이던 저울", draw: nungeum },
+  { id: "nungeum", name: "눈금", from: "무게를 속이던 저울", draw: () => nungeum() },
   { id: "kungkung", name: "쿵쿵", from: "벽을 치던 망치", draw: () => kungkung() },
   { id: "ttukttak", name: "뚝딱", from: "사기 전화를 걸던 전화기", draw: ttukttak },
 ];

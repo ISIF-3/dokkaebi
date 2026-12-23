@@ -75,6 +75,9 @@ const Sound = {
       block: () => this.tone(300, 180, 0.16, { type: "sine", volume: 0.3 }),
       hurt: () => { this.tone(300, 90, 0.25, { type: "sawtooth", volume: 0.14 }); this.noise(0.15, { volume: 0.18, low: 1500 }); },
       key: () => this.noise(0.035, { volume: 0.2, low: 4200 }),
+      ring: () => [0, 1, 2].forEach((i) => this.tone(i % 2 ? 880 : 1100, 860, 0.07, { type: "square", delay: i * 0.08, volume: 0.05 })),
+      coin: () => [0, 1, 2].forEach((i) => this.tone(1900 + i * 260, 1500, 0.09, { delay: i * 0.05, volume: 0.07 })),
+      memory: () => [659, 784, 988, 1319].forEach((f, i) => this.tone(f, f, 0.5, { type: "sine", delay: i * 0.1, volume: 0.14 })),
       slam: () => { this.tone(110, 32, 0.4, { type: "sine", volume: 0.7 }); this.noise(0.3, { volume: 0.4, low: 700 }); },
       item: () => [523, 659, 784].forEach((f, i) => this.tone(f, f, 0.16, { delay: i * 0.06, volume: 0.16 })),
       quilt: () => [392, 523, 659, 784, 1047].forEach((f, i) => this.tone(f, f, 0.4, { delay: i * 0.05, volume: 0.15 })),
@@ -86,16 +89,18 @@ const Sound = {
   },
 
   // 다섯 음으로 된 느린 가락. 싸울 때는 낮은 북이 더해지고, 새벽에는 밝은 음계로 바뀝니다.
-  music(mood) {
+  // pitch는 장마다 다른 음높이입니다.
+  music(mood, pitch = 1) {
     if (!this.context || this.context.state !== "running") return;
     if (this.next < this.context.currentTime) this.next = this.context.currentTime + 0.05;
     while (this.next < this.context.currentTime + 0.25) {
       const delay = this.next - this.context.currentTime;
       const scale = mood === "dawn" ? [262, 294, 330, 392, 440, 523] : [220, 262, 294, 330, 392, 440];
+      const tone = (n) => scale[n] * pitch;
       const melody = [0, -1, 2, 3, -1, 2, 1, -1, 0, -1, 3, 4, -1, 5, 3, -1, 4, -1, 3, 2, -1, 1, 2, -1, 0, -1, 1, -1, 0, -1, -1, -1];
       const note = melody[this.beat % melody.length];
-      if (note >= 0) this.tone(scale[note], scale[note] * 0.995, 0.9, { delay, volume: 0.07 });
-      if (this.beat % 8 === 0) this.tone(scale[0] / 2, scale[0] / 2, 1.8, { delay, type: "sine", volume: 0.12 });
+      if (note >= 0) this.tone(tone(note), tone(note) * 0.995, 0.9, { delay, volume: 0.07 });
+      if (this.beat % 8 === 0) this.tone(tone(0) / 2, tone(0) / 2, 1.8, { delay, type: "sine", volume: 0.12 });
       if (mood === "fight" && [0, 3, 4, 6].includes(this.beat % 8)) this.tone(this.beat % 8 ? 130 : 90, 45, 0.16, { delay, type: "sine", volume: 0.28 });
       this.next += mood === "fight" ? 0.19 : 0.29;
       this.beat++;

@@ -12,8 +12,8 @@ const Hud = {
 
   play(game) {
     const { nubi } = game;
-    View.rect(6, 6, 130, 38, "#0a0918", 0.55);
-    for (let i = 0; i < TUNE.hearts; i++) View.sprite(i < nubi.hearts ? "puff" : "puff_empty", 20 + i * 18, 20 + (i < nubi.hearts && nubi.hearts === 1 ? Math.sin(game.time * 12) : 0), { glow: 0 });
+    View.rect(6, 6, Math.max(130, 16 + nubi.full * 18), 38, "#0a0918", 0.55);
+    for (let i = 0; i < nubi.full; i++) View.sprite(i < nubi.hearts ? "puff" : "puff_empty", 20 + i * 18, 20 + (i < nubi.hearts && nubi.hearts === 1 ? Math.sin(game.time * 12) : 0), { glow: 0 });
     View.rect(12, 34, 92, 7, "#0a0918");
     const full = nubi.warmth >= 100;
     View.rect(13, 35, 90 * (nubi.warmth / 100), 5, full && Math.floor(game.time * 6) % 2 ? "#fff0b8" : "#ff9a3c");
@@ -21,15 +21,21 @@ const Hud = {
     View.sprite(`soul${Math.floor(game.time * 7) % 4}`, 598, 28, { glow: 0.5 });
     View.text(String(game.freed), 610, 14, 14, "#ffe0b0", { shadow: "#0a0918" });
 
+    if (LEVEL.memories.length) {
+      View.sprite("memory", 598, 48, { glow: 0.4 });
+      View.text(`${game.found.size}/${LEVEL.memories.length}`, 610, 41, 11, "#d8e8ff", { shadow: "#0a0918" });
+    }
+
     // 위나 아래를 누르고 있으면 그 방향의 기술로 바뀌어 보입니다.
     const { up, down } = input.down;
     const { wait, onGround } = nubi;
     const cool = (name) => ({ ready: wait[name] <= 0, fill: wait[name] / TUNE.waits[name] });
     this.slot(12, 318, up ? "skill_q_up" : down && !onGround ? "skill_q_down" : "skill_q", "Q", { ready: !nubi.needleAway });
-    if (up) this.slot(42, 318, "skill_w_up", "W", nubi.learned ? cool("rain") : { ready: false });
+    if (up) this.slot(42, 318, "skill_w_up", "W", nubi.learned.rain ? cool("rain") : { ready: false });
     else if (down) this.slot(42, 318, "skill_w_down", "W", cool("trap"));
     else this.slot(42, 318, "skill_w", "W", cool("w"));
-    if (down) this.slot(72, 318, "skill_e_down", "E", cool("decoy"));
+    if (up) this.slot(72, 318, "skill_e_up", "E", nubi.learned.weight ? cool("weight") : { ready: false });
+    else if (down) this.slot(72, 318, "skill_e_down", "E", cool("decoy"));
     else this.slot(72, 318, "skill_e", "E", { ...(nubi.shield > 0 ? {} : cool("e")), bright: nubi.shield > 0 });
     this.slot(102, 318, "skill_r", "R", { ready: full, fill: 1 - nubi.warmth / 100, bright: full });
     for (let i = 0; i < 4; i++) this.slot(510 + i * 30, 318, `item${i + 1}`, String(i + 1), { ready: nubi.items[i] > 0, count: nubi.items[i] });
@@ -77,7 +83,7 @@ const Hud = {
   talk(talk, time) {
     const [who, line] = talk.lines[talk.index];
     View.rect(70, 60, 500, 72, "#0a0918", 0.94);
-    View.rect(70, 60, 500, 1, ["gamtu", "kungkung"].includes(who) && !talk.kind ? "#6cc3f5" : "#ffb45c");
+    View.rect(70, 60, 500, 1, Bosses[who] && !talk.kind ? "#6cc3f5" : "#ffb45c");
     View.text(TEXT.names[who], 86, 68, 11, "#ffc878");
     const rows = [];
     let row = "";

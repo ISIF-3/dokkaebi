@@ -6,6 +6,7 @@ const View = {
   canvas: null,
   g: null,
   images: {},
+  loading: {},
   shake: 0,
   letters: new Map(),
   glows: new Map(),
@@ -14,19 +15,26 @@ const View = {
     this.canvas = canvas;
     this.g = canvas.getContext("2d");
     this.g.imageSmoothingEnabled = false;
-    const names = ["sprites", ...["sky", "far", "middle", "near", "ground"].flatMap((n) => [`${n}_night`, `${n}_dawn`])];
-    await Promise.all(
-      names.map(
-        (name) =>
-          new Promise((done, fail) => {
-            const image = new Image();
-            image.onload = done;
-            image.onerror = () => fail(new Error(`그림을 불러오지 못했습니다: art/${name}.png`));
-            image.src = `art/${name}.png`;
-            this.images[name] = image;
-          }),
-      ),
-    );
+    await Promise.all([this.image("sprites"), this.prepare(LEVELS.find((level) => level.id === "roof"))]);
+  },
+  // 한 번 부른 그림은 다시 받지 않습니다.
+  image(name) {
+    this.loading[name] ??= new Promise((done, fail) => {
+      const image = new Image();
+      image.onload = done;
+      image.onerror = () => {
+        delete this.loading[name];
+        fail(new Error(`그림을 불러오지 못했습니다: art/${name}.png`));
+      };
+      image.src = `art/${name}.png`;
+      this.images[name] = image;
+    });
+    return this.loading[name];
+  },
+  // 한 장에 필요한 배경. 보스가 있는 장만 새벽 그림이 있습니다.
+  prepare(level) {
+    const themes = level.arenas.length ? ["night", "dawn"] : ["night"];
+    return Promise.all(["sky", "far", "middle", level.near, `ground_${level.id}`].flatMap((name) => themes.map((theme) => this.image(`${name}_${theme}`))));
   },
 
   // 도트 모음에서 한 장을 그립니다. (x, y)는 발밑이고 flip이면 왼쪽을 봅니다.
@@ -134,27 +142,27 @@ const View = {
     return w;
   },
 
-  backdrop(camera, dawn) {
+  backdrop({ near }, camera, rise, dawn) {
     const { g } = this;
     for (const theme of ["night", "dawn"]) {
       const alpha = theme === "night" ? 1 : dawn;
       if (alpha <= 0) continue;
       g.globalAlpha = alpha;
       g.drawImage(this.images[`sky_${theme}`], 0, 0);
-      for (const [name, speed] of [["far", 0.12], ["middle", 0.26], ["near", 0.5]]) {
+      for (const [name, speed] of [["far", 0.12], ["middle", 0.26], [near, 0.5]]) {
         const image = this.images[`${name}_${theme}`];
         const offset = Math.round(camera * speed) % image.width;
-        for (let x = -offset; x < W; x += image.width) g.drawImage(image, x, 0);
+        for (let x = -offset; x < W; x += image.width) g.drawImage(image, x, Math.round(-rise * speed * 0.3));
       }
     }
     g.globalAlpha = 1;
   },
 
-  ground(camera, dawn) {
-    this.g.drawImage(this.images.ground_night, camera, 0, W, H, 0, 0, W, H);
+  ground({ id, top }, camera, rise, dawn) {
+    this.g.drawImage(this.images[`ground_${id}_night`], camera, rise - top, W, H, 0, rise, W, H);
     if (dawn > 0) {
       this.g.globalAlpha = dawn;
-      this.g.drawImage(this.images.ground_dawn, camera, 0, W, H, 0, 0, W, H);
+      this.g.drawImage(this.images[`ground_${id}_dawn`], camera, rise - top, W, H, 0, rise, W, H);
       this.g.globalAlpha = 1;
     }
   },

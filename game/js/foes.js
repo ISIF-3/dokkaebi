@@ -1,4 +1,4 @@
-// 먹물 방울, 푸른 도깨비불, 그리고 그믐패의 감투와 쿵쿵
+// 먹물에서 태어난 적들과, 장마다 기다리는 그믐패의 보스
 const touching = (a, b) => Math.abs(a.x - b.x) * 2 < a.w + b.w && a.y > b.y - b.h && b.y > a.y - a.h;
 
 // 날아가는 것. y는 아래쪽 끝입니다.
@@ -36,8 +36,8 @@ class Shot {
     const x = this.x - camera;
     if (this.wait > 0) {
       if (this.good) return;
-      if (Math.floor(this.wait * 12) % 2) View.rect(x - 5, 26, 10, 2, "#6cc3f5", 0.9);
-      View.rect(x, 28, 1, 230, "#6cc3f5", 0.16);
+      if (Math.floor(this.wait * 12) % 2) View.rect(x - 5, this.startY - 4, 10, 2, "#6cc3f5", 0.9);
+      View.rect(x, this.startY - 2, 1, 230, "#6cc3f5", 0.16);
       return;
     }
     if (this.look === "wave") {
@@ -53,7 +53,7 @@ class Shot {
 
 class Foe {
   constructor(x, y, hp, w, h) {
-    Object.assign(this, { x, y, hp, full: hp, w, h, vx: 0, vy: 0, face: -1, time: Math.random() * 3, state: "idle", clock: 0, flash: 0, bound: 0, stun: 0, held: false, squash: 0, squashSpeed: 0, gone: false, boss: false });
+    Object.assign(this, { x, y, hp, full: hp, w, h, vx: 0, vy: 0, face: -1, time: Math.random() * 3, state: "idle", clock: 0, flash: 0, bound: 0, stun: 0, held: false, squash: 0, squashSpeed: 0, gone: false, boss: false, fixed: false });
   }
   body() {
     return this;
@@ -71,7 +71,7 @@ class Foe {
     this.hp -= amount;
     this.flash = light ? 0.6 : 1;
     this.squashSpeed = light ? -2 : -4.5;
-    if (!this.boss) this.knock(side * push, lift);
+    if (!this.fixed) this.knock(side * push, lift);
     game.hold = Math.max(game.hold, light ? 0.012 : 0.045);
     game.inkSplash(this.x, this.y - this.h / 2, light ? 2 : 7, side);
     Sound.play("hit");
@@ -223,7 +223,7 @@ const TWEENS = 4;
 class Boss extends Foe {
   constructor(id, x, y, hp, w, h) {
     super(x, y, hp, w, h);
-    Object.assign(this, { id, boss: true, home: y, sewn: 0, state: "wait" });
+    Object.assign(this, { id, boss: true, fixed: true, home: y, sewn: 0, state: "wait" });
   }
   // 먹물이 다 벗겨지면 사라지지 않고, 누비가 꿰매 주기를 기다립니다.
   beaten(game) {
@@ -293,7 +293,7 @@ class Gamtu extends Boss {
         this.poured = true;
         for (let i = 0; i < (angry ? 8 : 6); i++) {
           const x = game.prey.x + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 46;
-          game.shots.push(new Shot("key", x, 30, 0, 90, { fall: 420, w: 10, h: 10, spin: 5, wait: 0.75 + i * 0.13 }));
+          game.drop("key", x, 0.75 + i * 0.13, { spin: 5 });
         }
         Sound.play("key");
       }
@@ -362,7 +362,7 @@ class Kungkung extends Boss {
         Sound.play("slam");
         for (const side of [-1, 1]) game.shots.push(new Shot("wave", this.x + this.face * 30 + side * 14, this.home, side * 175, 0, { w: 14, h: 18, life: 1.5, breaks: false }));
         game.dust(this.x + this.face * 30, this.home, 16);
-        if (angry) for (let i = 0; i < 4; i++) game.shots.push(new Shot("brick", from + 60 + Math.random() * (to - from - 120), 26, 0, 60, { fall: 420, w: 11, h: 9, spin: 4, wait: 0.5 + i * 0.22 }));
+        if (angry) for (let i = 0; i < 4; i++) game.drop("brick", from + 60 + Math.random() * (to - from - 120), 0.5 + i * 0.22, { spin: 4 });
       }
     } else if (this.state === "slam" && this.clock > 0.18) this.go("stuck");
     else if (this.state === "stuck" && this.clock > (angry ? 1.05 : 1.5)) this.go("idle");
@@ -382,3 +382,272 @@ class Kungkung extends Boss {
     this.drawThread(camera);
   }
 }
+
+// 말풍선. 이름 없는 말이 부르르 떨다가 날을 세워 날아듭니다.
+class Word extends Foe {
+  constructor(x, y) {
+    super(x, y, 4, 26, 18);
+    this.home = { x, y };
+    this.wrap = { wide: 14, tall: 20 };
+  }
+  knock(vx, lift) {
+    super.knock(vx, 0);
+    this.vy = -lift * 0.6;
+    this.go("idle");
+  }
+  drift(dt, game) {
+    this.vx *= 0.92;
+    this.vy *= 0.9;
+    game.world.move(this, dt, true);
+  }
+  think(dt, game) {
+    const [dx, dy] = [game.prey.x - this.x, game.prey.y - 6 - this.y];
+    const far = Math.hypot(dx, dy) || 1;
+    const near = Math.abs(dx) < 200 && Math.abs(dy) < 120;
+    if (this.state === "idle") {
+      this.face = Math.sign(dx) || 1;
+      const goal = near ? [game.prey.x - this.face * 105, game.prey.y - 52] : [this.home.x, this.home.y];
+      const pull = (gap) => clamp(gap * 1.6, -70, 70);
+      this.vx += (pull(goal[0] - this.x) - this.vx) * dt * 4;
+      this.vy += (pull(goal[1] + Math.sin(this.time * 3) * 8 - this.y) - this.vy) * dt * 4;
+      if (near && this.clock > 1.7) this.go("shake");
+    } else if (this.state === "shake") {
+      this.vx *= 0.85;
+      this.vy *= 0.85;
+      if (this.clock > 0.5) {
+        this.go("dash");
+        this.vx = (dx / far) * 290;
+        this.vy = (dy / far) * 290;
+        Sound.play("slash");
+      }
+    } else if (this.state === "dash" && this.clock > 0.55) this.go("idle");
+    game.world.move(this, dt, true);
+  }
+  draw(camera) {
+    const jitter = this.state === "shake" ? Math.round(Math.sin(this.time * 70) * 1.5) : 0;
+    const name = this.state === "dash" ? "word_dash" : `word${this.state === "shake" ? 2 : Math.floor(this.time * 4) % 2}`;
+    View.sprite(name, this.x - camera + jitter, this.y, { flip: this.face < 0, flash: this.flash, ...this.stretch });
+    this.drawThread(camera);
+  }
+}
+
+// 저울추. 무거워서 잘 밀리지 않고, 떨어질 때 바닥을 울립니다.
+class Iron extends Foe {
+  constructor(x, y) {
+    super(x, y, 8, 24, 24);
+    this.wrap = { wide: 14, tall: 22 };
+  }
+  knock(vx, lift) {
+    super.knock(vx * 0.3, lift > 150 ? lift * 0.45 : 0);
+    this.stun = 0.12;
+  }
+  think(dt, game) {
+    const gap = game.prey.x - this.x;
+    const near = Math.abs(gap) < 150 && Math.abs(game.prey.y - this.y) < 70;
+    if (this.onGround) {
+      if (this.state === "hop") {
+        this.go("idle");
+        this.squashSpeed = -5;
+        this.vx = 0;
+        View.shake = Math.max(View.shake, 3);
+        Sound.play("smash");
+        game.dust(this.x, this.y, 8);
+        for (const side of [-1, 1]) game.shots.push(new Shot("wave", this.x + side * 12, this.y, side * 150, 0, { w: 10, h: 11, life: 0.45, breaks: false }));
+      }
+      if (near) this.face = Math.sign(gap) || 1;
+      this.vx *= 0.8;
+      if (near && this.clock > 1.7 && game.world.floorAhead({ ...this, x: this.x + this.face * clamp(Math.abs(gap), 10, 60) })) {
+        this.go("hop");
+        this.vy = -300;
+        this.squashSpeed = 4;
+        this.vx = clamp(gap / 0.72, -95, 95);
+      }
+    }
+    this.vy += 830 * dt;
+    game.world.move(this, dt);
+    if (this.y > H + 40) this.gone = true;
+  }
+  draw(camera) {
+    const warn = this.state === "idle" && this.clock > 1.35 && this.onGround ? Math.round(Math.sin(this.time * 60)) : 0;
+    View.sprite(`iron${Math.floor(this.time * 3) % 2}`, this.x - camera + warn, this.y, { flip: this.face < 0, flash: this.flash, sx: 1 - this.squash * 0.4, sy: 1 + this.squash * 0.5 });
+    this.drawThread(camera);
+  }
+}
+
+// 인터폰. 벽에 붙어 큰 소리를 세 갈래로 뿜습니다.
+class Bell extends Foe {
+  constructor(x, y) {
+    super(x, y, 4, 18, 24);
+    this.fixed = true;
+    this.wrap = { wide: 12, tall: 26 };
+  }
+  drift() {}
+  dangerous() {
+    return false;
+  }
+  think(dt, game) {
+    const [dx, dy] = [game.prey.x - this.x, game.prey.y - 12 - (this.y - 14)];
+    this.face = Math.sign(dx) || 1;
+    if (Math.abs(dx) > 240 || Math.abs(dy) > 72) return void (this.clock = Math.min(this.clock, 1.2));
+    if (this.clock < 2.3) return;
+    this.clock = 0;
+    this.squashSpeed = 4;
+    Sound.play("ring");
+    for (const turn of [-0.36, 0, 0.36]) {
+      const a = Math.atan2(dy, dx) + turn;
+      const shot = new Shot("noise", this.x, this.y - 8, Math.cos(a) * 120, Math.sin(a) * 120, { w: 9, h: 9, life: 2 });
+      shot.angle = a;
+      game.shots.push(shot);
+    }
+  }
+  draw(camera) {
+    const loud = this.clock > 1.7;
+    View.sprite(loud ? "bell1" : "bell0", this.x - camera + (loud ? Math.round(Math.sin(this.time * 50)) : 0), this.y, { flash: this.flash, ...this.stretch });
+    if (loud) View.glow(this.x - camera, this.y - 14, 26, 22, "#2f7fe0", 0.6);
+    this.drawThread(camera);
+  }
+}
+
+// 1장. 버려진 물건들이 먹물에 엉겨 붙은 더미
+class Heap extends Boss {
+  constructor(x, y) {
+    super("heap", x, y, 32, 74, 52);
+    this.wrap = { wide: 38, tall: 50 };
+    this.turn = 0;
+  }
+  dangerous() {
+    return !["wait", "tired", "good"].includes(this.state);
+  }
+  think(dt, game) {
+    if (["wait", "tired", "good"].includes(this.state)) return;
+    const gap = game.prey.x - this.x;
+    const angry = this.hp < this.full / 2;
+    const { from, to } = game.arena;
+    if (this.state === "idle") {
+      if (Math.abs(gap) > 20) this.face = Math.sign(gap);
+      this.x += this.face * (Math.abs(gap) > 90 ? 26 : 0) * dt;
+      if (this.clock > (angry ? 0.9 : 1.4)) this.go(["swell", "wind", "swell", "drip"][this.turn++ % 4]);
+    } else if (this.state === "swell" && this.clock > 0.65) {
+      this.go("leap");
+      this.vy = -360;
+      this.vx = clamp(gap, -230, 230) / 0.8;
+      Sound.play("jump");
+    } else if (this.state === "leap") {
+      this.vy += 900 * dt;
+      this.x = clamp(this.x + this.vx * dt, from + 50, to - 50);
+      this.y += this.vy * dt;
+      if (this.y >= this.home && this.vy > 0) {
+        this.y = this.home;
+        this.go("splat");
+        View.shake = 7;
+        Sound.play("slam");
+        game.inkSplash(this.x, this.y - 8, 18, 0);
+        for (const side of [-1, 1]) game.shots.push(new Shot("wave", this.x + side * 34, this.home, side * 150, 0, { w: 14, h: 15, life: 1.1, breaks: false }));
+      }
+    } else if (this.state === "splat" && this.clock > (angry ? 1 : 1.4)) this.go("idle");
+    else if (this.state === "wind" && this.clock > 0.55) {
+      // 버려진 물건을 던집니다. 바늘로 쳐서 떨어뜨릴 수 있습니다.
+      this.go("toss");
+      for (let i = 0; i < (angry ? 4 : 3); i++)
+        game.shots.push(new Shot(`junk${i % 3}`, this.x + this.face * 24, this.y - 50, this.face * (60 + i * 68), -180 - i * 18, { fall: 420, w: 12, h: 11, spin: 5 }));
+      Sound.play("key");
+    } else if (this.state === "toss" && this.clock > 0.7) this.go("idle");
+    else if (this.state === "drip" && this.clock > 0.5) {
+      this.go("toss");
+      if (game.foes.filter((f) => f instanceof Blob).length < (angry ? 3 : 2)) {
+        const child = new Blob(this.x + this.face * 30, this.y - 30);
+        Object.assign(child, { vx: this.face * 120, vy: -200, stun: 0.5, face: this.face });
+        game.foes.push(child);
+      }
+    }
+  }
+  draw(camera) {
+    const wave = Math.floor(this.time * 3) % 2;
+    const name = { swell: "tall", wind: "tall", drip: "tall", leap: "tall", splat: "flat", tired: "flat", toss: "lean", good: `good${wave}` }[this.state] ?? `idle${wave}`;
+    const jitter = ["swell", "wind", "drip"].includes(this.state) ? Math.round(Math.sin(this.time * 55)) : 0;
+    View.sprite(`heap_${this.pose(name, this.state === "splat" ? 0.08 : 0.2)}`, this.x - camera + jitter, this.y, { flip: this.face < 0, flash: this.flash * 0.6, sx: 1 - this.squash * 0.3, sy: 1 + this.squash * 0.35 });
+    if (this.state === "leap") View.rect(this.x - camera - 34, this.home, 68, 2, "#05040c", 0.6);
+    this.drawThread(camera);
+  }
+}
+
+// 3장. 저울대를 기울여 내리찍고, 엽전과 저울추를 뿌리는 저울
+class Nungeum extends Boss {
+  constructor(x, y) {
+    super("nungeum", x, y, 48, 52, 80);
+    this.wrap = { wide: 20, tall: 62 };
+    this.turn = 0;
+  }
+  dangerous() {
+    return !["wait", "tired", "good", "stuck"].includes(this.state);
+  }
+  body() {
+    if (["slam", "stuck"].includes(this.state)) return { x: this.x + this.face * 14, y: this.y, w: 78, h: 72 };
+    return { x: this.x, y: this.y, w: this.w, h: this.h };
+  }
+  think(dt, game) {
+    if (["wait", "tired", "good"].includes(this.state)) return;
+    const gap = game.prey.x - this.x;
+    const angry = this.hp < this.full / 2;
+    const { from, to } = game.arena;
+    if (this.state === "idle") {
+      if (Math.abs(gap) > 20) this.face = Math.sign(gap);
+      this.walk = Math.abs(gap) > 64;
+      if (this.walk) this.x += this.face * 62 * dt;
+      if (this.clock > (angry ? 0.8 : 1.3)) this.go((angry ? ["raise", "scatter", "crouch", "pour"] : ["raise", "scatter", "raise", "crouch"])[this.turn++ % 4]);
+    } else if (this.state === "raise") {
+      // 추가 실린 접시를 들어 올리며 다가옵니다.
+      if (Math.abs(gap) > 44) this.x += Math.sign(gap) * 80 * dt;
+      if (this.clock > (angry ? 0.5 : 0.65)) this.go("slam");
+    } else if (this.state === "slam" && this.clock > 0.08) {
+      this.go("stuck");
+      View.shake = 7;
+      Sound.play("slam");
+      game.dust(this.x + this.face * 38, this.y, 14);
+      game.shots.push(new Shot("wave", this.x + this.face * 48, this.y, this.face * 185, 0, { w: 14, h: 18, life: 1.4, breaks: false }));
+      if (angry) game.shots.push(new Shot("wave", this.x - this.face * 20, this.y, -this.face * 185, 0, { w: 14, h: 18, life: 1.4, breaks: false }));
+    } else if (this.state === "stuck" && this.clock > (angry ? 0.95 : 1.4)) this.go("idle");
+    else if (this.state === "scatter" && this.clock > 0.5) {
+      this.go("spill");
+      for (let i = 0; i < (angry ? 7 : 5); i++)
+        game.shots.push(new Shot("coin", this.x - this.face * 30, this.y - 74, this.face * (70 + i * 48), -210 - (i % 3) * 34, { fall: 460, w: 8, h: 8, spin: 9, life: 4 }));
+      Sound.play("coin");
+    } else if (this.state === "spill" && this.clock > 0.8) this.go("idle");
+    else if (this.state === "crouch" && this.clock > 0.6) {
+      this.go("rush");
+      this.face = Math.sign(gap) || 1;
+    } else if (this.state === "rush") {
+      this.x += this.face * (angry ? 300 : 250) * dt;
+      if (Math.floor(this.clock * 24) % 3 === 0) game.dust(this.x - this.face * 24, this.y, 1);
+      if (this.x < from + 46 || this.x > to - 46 || this.clock > 1.3) {
+        this.x = clamp(this.x, from + 46, to - 46);
+        this.go("stuck");
+        View.shake = 5;
+        Sound.play("slam");
+      }
+    } else if (this.state === "pour") {
+      if (!this.poured) {
+        this.poured = true;
+        for (let i = 0; i < 6; i++) game.drop("weight", game.prey.x + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 58, 0.7 + i * 0.16, { w: 16, h: 16, breaks: false });
+        Sound.play("coin");
+      }
+      if (this.clock > 2.1) {
+        this.poured = false;
+        this.go("idle");
+      }
+    }
+    this.x = clamp(this.x, from + 40, to - 40);
+  }
+  draw(camera) {
+    const wave = Math.floor(this.time * 3) % 4;
+    const stepping = Math.floor(this.time * (this.state === "rush" ? 18 : 9)) % 4;
+    const moving = this.state === "rush" || this.state === "raise" || (this.state === "idle" && this.walk);
+    const name = { raise: "up", pour: "up", slam: "slam", stuck: "slam", tired: "low", scatter: "slam", spill: "up", crouch: "low", rush: `run${stepping}`, good: `good${wave}` }[this.state] ?? (moving ? `run${stepping}` : `idle${wave}`);
+    const jitter = ["crouch", "scatter"].includes(this.state) || (this.state === "raise" && this.clock > 0.3) ? Math.round(Math.sin(this.time * 55)) : 0;
+    View.sprite(`nungeum_${this.pose(name, this.state === "slam" ? 0.08 : 0.2)}`, this.x - camera + jitter, this.y, { flip: this.face < 0, flash: this.flash * 0.6, sx: 1 - this.squash * 0.25, sy: 1 + this.squash * 0.3 });
+    this.drawThread(camera);
+  }
+}
+
+const Kinds = { blob: Blob, wisp: Wisp, word: Word, iron: Iron, bell: Bell };
+const Bosses = { heap: Heap, gamtu: Gamtu, nungeum: Nungeum, kungkung: Kungkung };

@@ -1,4 +1,4 @@
-// 누비가 내놓는 것들. 실에 묶인 바늘, 바닥에 놓은 바느질 덫, 솜으로 만든 분신.
+// 누비가 내놓는 것들. 실에 묶인 바늘, 바닥에 놓은 바느질 덫, 솜으로 만든 분신, 저울추.
 
 // 두 점을 잇는 실. slack은 늘어진 정도, wave는 출렁이는 정도입니다.
 function drawThread(x0, y0, x1, y1, slack, wave, time) {
@@ -68,7 +68,7 @@ class Hook {
     } else if (this.state === "pull") {
       const { foe } = this;
       const t = Math.min(1, this.clock / (foe.boss ? 0.16 : 0.22));
-      if (!foe.boss) {
+      if (!foe.fixed) {
         const u = t * t * (3 - 2 * t);
         const goal = nubi.x + this.dir * 30;
         // 이미 가까이 있던 상대는 제자리에서 묶기만 합니다.
@@ -200,5 +200,37 @@ class Decoy {
     const wobble = Math.sin(this.clock * 9) * 0.04 + (this.life < 1 ? Math.sin(this.clock * 40) * 0.05 : 0);
     View.sprite("nubi_front_day", this.x - camera, this.y, { flip: this.face < 0, flash: 0.45, sx: (1.5 - pop * 0.5) - wobble, sy: 0.4 + pop * 0.6 + wobble });
     View.glow(this.x - camera, this.y - 14, 24, 24, "#fff0dc", 0.3);
+  }
+}
+
+// 위 + E. 눈금에게 배운 기술. 앞쪽 위에서 무거운 저울추가 떨어집니다.
+class Weight {
+  constructor(nubi) {
+    Object.assign(this, { x: nubi.x + nubi.face * 50, y: nubi.y - 118, w: 20, h: 22, vx: 0, vy: 40, clock: 0, landed: 0, hits: new Set(), gone: false });
+  }
+  update(dt, game) {
+    this.clock += dt;
+    if (this.landed > 0) {
+      this.landed -= dt;
+      if (this.landed <= 0) {
+        this.gone = true;
+        game.cotton(this.x, this.y - 10, 12);
+      }
+      return;
+    }
+    this.vy += 1500 * dt;
+    game.world.move(this, dt);
+    for (const foe of game.foes) {
+      if (this.hits.has(foe) || !touching(this, foe.body())) continue;
+      this.hits.add(foe);
+      if (foe.damage(4, 0, game, { push: 0 })) game.nubi.warm(8);
+    }
+    if (this.onGround) {
+      this.landed = 0.7;
+      game.shock(this.x, this.y, 64, 2);
+    } else if (this.y > H + 40) this.gone = true;
+  }
+  draw(camera) {
+    View.sprite("weight_good", this.x - camera, this.y - 11, { alpha: this.landed > 0 ? Math.min(1, this.landed * 4) : 1 });
   }
 }

@@ -214,6 +214,15 @@ const Moves = {
       [0.5, { na: 0.9, hfx: 2, hfy: 2, lean: 0, hy: -7, nod: 0, tall: 1 }],
     ],
   },
+  weight: {
+    time: 0.46, cancel: 0.3, legs: true, sound: null, still: true, cue: 0.12,
+    frames: [
+      [0, { hold: 1, na: 0.6, hfx: 2, hfy: 3, lean: 0.25, hy: -5.5, fx: 4, bx: -4 }],
+      [0.14, { na: -1.45, hfx: 2, hfy: -8, hbx: -5, hby: 3, lean: -0.12, hy: -8.6, nod: -0.4, tall: 1.06, a1: -0.4, b1: 0.8 }],
+      [0.36, {}],
+      [0.5, { na: 0.9, hfx: 2, hfy: 2, lean: 0, hy: -7, nod: 0, tall: 1 }],
+    ],
+  },
   // E. 몸을 웅크려 솜을 모읍니다.
   guard: {
     time: 0.3, cancel: 0.1, sound: null,
